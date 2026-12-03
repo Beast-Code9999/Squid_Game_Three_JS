@@ -240,4 +240,4 @@ function fadeOut(bot, deltaTime) {
     if (opacity === 0) bot.visible = false
 }
 
-export { Bot, updateBot }
+export { Bot, updateBot, fadeOut }

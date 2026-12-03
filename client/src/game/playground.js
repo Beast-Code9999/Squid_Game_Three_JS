@@ -8,10 +8,10 @@ function Playground() {
     const textureLoader = new THREE.TextureLoader()
     
     // Load local sand textures
-    const sandColor = textureLoader.load('/textures/sand/coast_sand_01_diff_2k.jpg')
-    const sandNormal = textureLoader.load('/textures/sand/coast_sand_01_nor_gl_2k.jpg')
-    const sandRoughness = textureLoader.load('/textures/sand/coast_sand_01_rough_2k.jpg')
-    const sandAO = textureLoader.load('/textures/sand/coast_sand_01_ao_2k.jpg')
+    const sandColor = textureLoader.load('/textures/sand/coast_sand_01_diff_1k.jpg')
+    const sandNormal = textureLoader.load('/textures/sand/coast_sand_01_nor_gl_1k.jpg')
+    const sandRoughness = textureLoader.load('/textures/sand/coast_sand_01_rough_1k.jpg')
+    const sandAO = textureLoader.load('/textures/sand/coast_sand_01_ao_1k.jpg')
     
     // Configure texture tiling
     const textures = [sandColor, sandNormal, sandRoughness, sandAO]

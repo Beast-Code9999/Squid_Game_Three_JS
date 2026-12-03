@@ -1,59 +1,24 @@
 // client/src/game/tugofwar/TugPlayer.js
 import * as THREE from 'three'
+import { BotModel } from '../botModel.js'
+
+// The character model, scaled up so the players read well from the
+// Tug of War camera
+const MODEL_SCALE = 2.5
+// The group sits at the rope's height; the model's feet go on the platform
+const FEET_BELOW_ROPE = 2
 
 function createTugPlayer(color, name, side) {
     const group = new THREE.Group()
-    
-    // Body (bigger)
-    const body = new THREE.Mesh(
-        new THREE.BoxGeometry(2.5, 5, 1.5),
-        new THREE.MeshStandardMaterial({ color })
-    )
-    body.position.y = 2.5
-    body.castShadow = true
-    group.add(body)
-    
-    // Head (bigger)
-    const head = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 8, 8),
-        new THREE.MeshStandardMaterial({ color: 0xffcc99 })
-    )
-    head.position.y = 5.5
-    head.castShadow = true
-    group.add(head)
-    
-    // Arms (pulling pose - reaching forward)
-    const armGeometry = new THREE.BoxGeometry(0.6, 3, 0.6)
-    const armMaterial = new THREE.MeshStandardMaterial({ color })
-    
-    const leftArm = new THREE.Mesh(armGeometry, armMaterial)
-    leftArm.position.set(-1.5, 3.5, 0)
-    leftArm.rotation.z = side === 'left' ? -0.3 : 0.3
-    leftArm.rotation.x = 0.5
-    leftArm.castShadow = true
-    group.add(leftArm)
-    
-    const rightArm = new THREE.Mesh(armGeometry, armMaterial)
-    rightArm.position.set(1.5, 3.5, 0)
-    rightArm.rotation.z = side === 'left' ? -0.3 : 0.3
-    rightArm.rotation.x = 0.5
-    rightArm.castShadow = true
-    group.add(rightArm)
-    
-    // Legs (bigger)
-    const legGeometry = new THREE.BoxGeometry(0.8, 3, 0.8)
-    const legMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 })
-    
-    const leftLeg = new THREE.Mesh(legGeometry, legMaterial)
-    leftLeg.position.set(-0.7, -0.5, 0)
-    leftLeg.castShadow = true
-    group.add(leftLeg)
-    
-    const rightLeg = new THREE.Mesh(legGeometry, legMaterial)
-    rightLeg.position.set(0.7, -0.5, 0)
-    rightLeg.castShadow = true
-    group.add(rightLeg)
-    
+
+    BotModel(color, (loaded) => {
+        loaded.scale.setScalar(MODEL_SCALE)
+        loaded.position.y = -FEET_BELOW_ROPE
+        // The model faces +Z; turn each player to face the rope in the middle
+        loaded.rotation.y = side === 'left' ? Math.PI / 2 : -Math.PI / 2
+        group.add(loaded)
+    })
+
     group.userData = {
         name,
         color,
@@ -63,7 +28,7 @@ function createTugPlayer(color, name, side) {
         isWinning: false,
         baseY: 43 // Set default baseY immediately
     }
-    
+
     return group
 }
 

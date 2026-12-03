@@ -35,9 +35,9 @@ export class TugOfWarLevel extends Level {
         setupTugScene()
         setLookTarget(null, null)
 
-        // Fixed camera looking at both platforms
+        // Fixed camera looking at both platforms, close enough to see the players
         this.add(camera)
-        camera.position.set(0, 45, 70)
+        camera.position.set(0, 48, 48)
         camera.lookAt(0, 42, 0)
 
         this.tugScene = this.add(createTugOfWarScene())

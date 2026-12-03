@@ -9,8 +9,9 @@ export function addLights(scene) {
     const sunLight = new THREE.DirectionalLight(0xfff4e6, 1.2)
     sunLight.position.set(100, 150, 50)
     sunLight.castShadow = true
-    sunLight.shadow.mapSize.width = 4096
-    sunLight.shadow.mapSize.height = 4096
+    // 2048 is plenty for a 100 x 300 field and costs a quarter of 4096
+    sunLight.shadow.mapSize.width = 2048
+    sunLight.shadow.mapSize.height = 2048
     sunLight.shadow.camera.left = -150
     sunLight.shadow.camera.right = 150
     sunLight.shadow.camera.top = 150

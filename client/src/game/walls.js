@@ -10,7 +10,7 @@ function Walls() {
 
     // Load the image texture
     const textureLoader = new THREE.TextureLoader()
-    const wallTexture = textureLoader.load('../../textures/wall/wall.jpg')
+    const wallTexture = textureLoader.load('/textures/wall/wall.jpg')
 
     // Horizontal wrapping only
     wallTexture.wrapS = THREE.RepeatWrapping

@@ -23,8 +23,8 @@ import { Walls } from '../game/walls.js'
 import { checkBoundaries } from '../game/boundaries.js'
 import { DollModel } from '../game/DollModel.js'
 import { TimerDisplay, updateTimerDisplay } from '../game/timer.js'
-import { Bot, updateBot } from '../game/bot.js'
-import { MultiplayerPlayer } from '../game/MultiplayerPlayer.js'
+import { Bot, updateBot, fadeOut } from '../game/bot.js'
+import { MultiplayerPlayer, animateMultiplayerPlayer } from '../game/MultiplayerPlayer.js'
 import { showMainMenu } from '../ui/MainMenu.js'
 import { createLobbyPanel } from '../ui/LobbyPanel.js'
 import { createRLGLHud } from '../ui/RLGLHud.js'
@@ -40,6 +40,9 @@ const POSITION_SEND_THRESHOLD = 0.1
 
 // How quickly other players' meshes catch up with their reported position
 const REMOTE_PLAYER_SMOOTHING = 0.1
+
+// Other players closer than this to their reported position count as standing still
+const REMOTE_MOVING_DISTANCE = 0.05
 
 const targetPosition = new THREE.Vector3()
 
@@ -162,7 +165,7 @@ export class RLGLLevel extends Level {
         updateMatch(now)
         updateDoll(this.doll)
         this.bots.forEach(bot => updateBot(bot, deltaTime, FINISH_Z, gameState))
-        this.updateRemotePlayers()
+        this.updateRemotePlayers(deltaTime)
 
         if (gameState.light !== 'waiting') {
             updateTimerDisplay(this.timer, gameState.timeRemaining)
@@ -242,24 +245,32 @@ export class RLGLLevel extends Level {
     }
 
     // Create, move and remove meshes for the other players
-    updateRemotePlayers() {
+    updateRemotePlayers(deltaTime) {
         const { network } = this.game
 
         network.players.forEach((data, id) => {
             let mesh = this.remotePlayers.get(id)
             if (!mesh) {
-                mesh = this.add(MultiplayerPlayer(data.name))
+                mesh = this.add(MultiplayerPlayer(data.name, id))
                 mesh.position.set(data.position.x, data.position.y, data.position.z)
                 this.remotePlayers.set(id, mesh)
                 return
             }
 
+            if (data.eliminated) {
+                // Fall over, then fade away like the bots
+                mesh.rotation.x = Math.PI / 2
+                fadeOut(mesh, deltaTime)
+                return
+            }
+
             targetPosition.set(data.position.x, data.position.y, data.position.z)
+            const isMoving = mesh.position.distanceTo(targetPosition) > REMOTE_MOVING_DISTANCE
             mesh.position.lerp(targetPosition, REMOTE_PLAYER_SMOOTHING)
             if (data.rotation) {
                 mesh.rotation.y = data.rotation.y
             }
-            mesh.visible = !data.eliminated
+            animateMultiplayerPlayer(mesh, deltaTime, isMoving)
         })
 
         this.remotePlayers.forEach((mesh, id) => {
