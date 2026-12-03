@@ -27,6 +27,7 @@ import { Bot, updateBot } from '../game/bot.js'
 import { MultiplayerPlayer } from '../game/MultiplayerPlayer.js'
 import { showMainMenu } from '../ui/MainMenu.js'
 import { createLobbyPanel } from '../ui/LobbyPanel.js'
+import { createRLGLHud } from '../ui/RLGLHud.js'
 import { createRLGLInstructions } from '../ui/InstructionsUI.js'
 import { createRLGLDefeatedUI, createRLGLVictoryUI, removeRLGLEndGameUI } from '../ui/RLGLEndGameUI.js'
 import { showWaitingOverlay, updateWaitingOverlay, hideWaitingOverlay } from '../ui/WaitingOverlay.js'
@@ -82,6 +83,7 @@ export class RLGLLevel extends Level {
         }
 
         this.remotePlayers = new Map() // player id -> mesh
+        this.hud = null
         this.lastSentPosition = { x: Infinity, y: Infinity, z: Infinity }
 
         this.setUpLobby()
@@ -126,6 +128,7 @@ export class RLGLLevel extends Level {
         this.listen('game-start', (data) => {
             // Leave the countdown's "GO!" on screen briefly
             this.later(() => this.removeLobby(), 600)
+            this.hud = createRLGLHud()
             // The seed gives every player the same red/green light timeline
             startGame(data.seed)
         })
@@ -164,6 +167,9 @@ export class RLGLLevel extends Level {
         if (gameState.light !== 'waiting') {
             updateTimerDisplay(this.timer, gameState.timeRemaining)
         }
+        if (this.hud) {
+            this.updateHud()
+        }
 
         if (gameState.status === 'playing') {
             this.moveLocalPlayer(deltaTime)
@@ -199,6 +205,23 @@ export class RLGLLevel extends Level {
             )
             this.lastSentPosition = { x: player.position.x, y: player.position.y, z: player.position.z }
         }
+    }
+
+    updateHud() {
+        const others = [...this.game.network.players.values()]
+        const meStillIn = gameState.status !== 'eliminated'
+        const z = this.player.position.z
+
+        this.hud.update({
+            light: gameState.light,
+            turning: gameState.dollTurning,
+            timeRemaining: gameState.timeRemaining,
+            alive: others.filter(p => !p.eliminated).length + (meStillIn ? 1 : 0),
+            total: others.length + 1,
+            playing: gameState.status === 'playing',
+            progress: Math.min(1, Math.max(0, (PLAYER_START_Z - z) / (PLAYER_START_Z - FINISH_Z))),
+            metresLeft: Math.max(0, z - FINISH_Z)
+        })
     }
 
     // Only one end condition may fire per frame
@@ -260,6 +283,10 @@ export class RLGLLevel extends Level {
         resetGame()
 
         this.removeLobby()
+        if (this.hud) {
+            this.hud.remove()
+            this.hud = null
+        }
         hideWaitingOverlay()
         removeRLGLEndGameUI()
 

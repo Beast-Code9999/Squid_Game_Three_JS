@@ -523,3 +523,126 @@ kbd {
   background: var(--coral);
   animation: none;
 }
+
+/* ========== Red Light Green Light HUD ========== */
+
+.hud {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-hud);
+  pointer-events: none;
+}
+
+.hud-top {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud-chip {
+  justify-self: end;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  font-family: var(--font-mono);
+  font-size: clamp(14px, 3.5vw, 20px);
+  white-space: nowrap;
+}
+
+.hud-chip--timer {
+  justify-self: start;
+}
+
+.hud-chip--urgent {
+  color: var(--coral);
+  animation: blink 1s steps(2, start) infinite;
+}
+
+.hud-light {
+  --light: var(--green-light);
+  min-width: clamp(110px, 30vw, 220px);
+  padding: 8px clamp(12px, 3vw, 22px);
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 3px solid var(--light);
+  background: color-mix(in srgb, var(--light) 25%, rgba(0, 0, 0, 0.6));
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(18px, 4.5vw, 30px);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--light) 60%, transparent);
+  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.hud-light[data-mode='stop'],
+.hud-light[data-mode='frozen'] {
+  --light: var(--red-light);
+}
+
+.hud-light[data-mode='stop'] {
+  animation: hud-alarm 0.4s ease-in-out infinite alternate;
+}
+
+.hud-light[data-mode='over'] {
+  --light: var(--muted);
+}
+
+@keyframes hud-alarm {
+  to { transform: scale(1.08); }
+}
+
+/* Red glow at the screen edges during red light */
+.hud-vignette {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  /* Scales with the screen so phones still see the middle clearly */
+  box-shadow: inset 0 0 16vmin 2vmin rgba(255, 40, 40, 0.55);
+  transition: opacity 0.25s;
+}
+
+.hud-vignette[data-mode='stop'],
+.hud-vignette[data-mode='frozen'] {
+  opacity: 1;
+}
+
+.hud-distance {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 28px));
+  text-align: center;
+}
+
+.hud-distance[hidden] {
+  display: none;
+}
+
+.hud-distance__label {
+  margin-bottom: 6px;
+  font-size: 15px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+}
+
+.hud-distance__bar {
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.hud-distance__fill {
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, var(--teal), var(--gold));
+  transition: width 0.2s linear;
+}
