@@ -107,13 +107,11 @@ export class TugOfWarLevel extends Level {
             isReady = !isReady
             if (isReady) {
                 network.sendTugReady()
-                readyUI.readyButton.textContent = 'NOT READY'
-                readyUI.readyButton.style.background = '#ff6b6b'
             } else {
                 network.sendTugNotReady()
-                readyUI.readyButton.textContent = 'READY TO TYPE'
-                readyUI.readyButton.style.background = '#4ecdc4'
             }
+            readyUI.readyButton.textContent = isReady ? 'Not ready' : 'Ready to type'
+            readyUI.readyButton.classList.toggle('btn--danger', isReady)
         })
     }
 
@@ -153,8 +151,9 @@ export class TugOfWarLevel extends Level {
             this.endAnimation = { isWinner, elapsed: 0 }
 
             this.later(() => {
+                const winner = isWinner ? { ...data.winner, name: 'You' } : data.winner
                 const loser = { name: isWinner ? this.opponentName : 'You' }
-                createEndGameUI(isWinner, data.winner, loser, { eliminatedCount: data.eliminatedCount || 0 })
+                createEndGameUI(isWinner, winner, loser, { eliminatedCount: data.eliminatedCount || 0 })
                 removeProgressUI()
             }, END_SCREEN_DELAY_MS)
         })

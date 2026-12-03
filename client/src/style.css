@@ -1,4 +1,34 @@
-/* client/src/style.css */
+/* client/src/style.css
+   Shared styles for every overlay, panel and HUD element. */
+
+:root {
+  --bg: #1a1a2e;
+  --bg-2: #16213e;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-strong: rgba(255, 255, 255, 0.12);
+  --text: #ffffff;
+  --muted: #9aa4b2;
+
+  --teal: #4ecdc4;
+  --teal-dark: #3aa69e;
+  --coral: #ff6b6b;
+  --coral-dark: #e05252;
+  --gold: #ffd700;
+  --green-light: #3ddc84;
+  --red-light: #ff3b3b;
+
+  --radius: 16px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-display: 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Overlay stacking */
+  --z-hud: 50;
+  --z-panel: 100;
+  --z-overlay: 1000;
+  --z-modal: 2000;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -6,47 +36,323 @@
 }
 
 body {
-  font-family: Arial, sans-serif;
+  font-family: var(--font);
+  color: var(--text);
   overflow: hidden;
+  background: var(--bg);
 }
 
 canvas {
   display: block;
 }
 
-.popup {
+button,
+input {
+  font: inherit;
+}
+
+/* ========== Overlay + card ========== */
+
+/* Full-screen dimmed layer that centres a card */
+.overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0,0,0,0.8);
+  inset: 0;
   display: flex;
-  justify-content: center;
   align-items: center;
-  z-index: 1000;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.85);
+  z-index: var(--z-overlay);
+  animation: fade-in 0.4s ease-out;
 }
 
-.popup-content {
-  background: #fff;
-  color: #333;
-  padding: 20px 40px;
-  border-radius: 12px;
+.overlay--modal {
+  z-index: var(--z-modal);
+}
+
+/* Lets the scene show through, e.g. while waiting for other players */
+.overlay--clear {
+  background: transparent;
+  pointer-events: none;
+}
+
+.overlay--clear > * {
+  pointer-events: auto;
+}
+
+.card {
+  --accent: var(--teal);
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: clamp(20px, 5vw, 48px);
+  border-radius: var(--radius);
+  border: 3px solid var(--accent);
+  background: linear-gradient(135deg, var(--bg) 0%, var(--bg-2) 100%);
+  box-shadow: 0 20px 60px color-mix(in srgb, var(--accent) 35%, transparent);
   text-align: center;
-  max-width: 400px;
-  box-shadow: 0 0 20px rgba(0,0,0,0.6);
+  animation: scale-in 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }
 
-.popup button {
-  margin: 10px;
-  padding: 10px 20px;
-  background: #333;
-  color: #fff;
+.card--danger { --accent: var(--coral); }
+.card--gold { --accent: var(--gold); }
+
+.card > * + * {
+  margin-top: 16px;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 7vw, 52px);
+  line-height: 1.1;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-shadow: 0 0 20px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.subtitle {
+  font-size: clamp(16px, 3.5vw, 22px);
+  color: var(--text);
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* ========== Buttons ========== */
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+
+.btn {
+  --btn: var(--teal);
+  --btn-hover: var(--teal-dark);
+  padding: 14px 32px;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
+  background: var(--btn);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(16px, 3vw, 20px);
+  letter-spacing: 1px;
+  text-transform: uppercase;
   cursor: pointer;
+  box-shadow: 0 5px 15px color-mix(in srgb, var(--btn) 40%, transparent);
+  transition: transform 0.15s ease, background 0.15s ease;
 }
 
-.popup button:hover {
-  background: #555;
+.btn:hover:not(:disabled) {
+  background: var(--btn-hover);
+  transform: translateY(-2px);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn--danger { --btn: var(--coral); --btn-hover: var(--coral-dark); }
+.btn--ghost { --btn: #555c6b; --btn-hover: #444a57; }
+
+/* ========== Instructions ========== */
+
+.rules {
+  text-align: left;
+  font-size: clamp(14px, 3vw, 17px);
+  line-height: 1.6;
+}
+
+.rules dt {
+  font-weight: 700;
+  color: var(--accent);
+  margin-top: 12px;
+}
+
+.rules dd {
+  margin-left: 0;
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: var(--surface-strong);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+/* ========== Stats ========== */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+}
+
+.stat {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.stat__label {
+  color: var(--muted);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.stat__value {
+  font-family: var(--font-mono);
+  font-size: clamp(20px, 5vw, 28px);
+  color: var(--accent);
+}
+
+/* ========== Bottom panel (ready buttons) ========== */
+
+.bottom-panel {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: var(--z-panel);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(420px, calc(100% - 32px));
+}
+
+.status-text {
+  font-size: 17px;
+  text-align: center;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+/* ========== Animations ========== */
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes scale-in {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pulse {
+  0% { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+  50% { transform: translate(-50%, -50%) scale(1.1); }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+
+@keyframes victory-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ========== Tug of War progress ========== */
+
+.race-hud {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  z-index: var(--z-hud);
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none;
+}
+
+.race-side {
+  --side: var(--teal);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 0 1 280px;
+}
+
+.race-side--right {
+  --side: var(--coral);
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.race-side__badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: var(--side);
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.race-side__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.race-side__name {
+  margin-bottom: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+.race-side__bar {
+  height: 18px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.race-side__fill {
+  width: 0;
+  height: 100%;
+  background: var(--side);
+  transition: width 0.3s;
 }
