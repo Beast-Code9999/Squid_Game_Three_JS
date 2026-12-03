@@ -7,7 +7,8 @@
     "dev": "concurrently \"cd server && npm run dev\" \"cd client && npm run dev\"",
     "dev:client": "cd client && npm run dev",
     "dev:server": "cd server && npm run dev",
-    "test": "cd shared && npm test"
+    "test": "cd shared && npm test",
+    "lint": "eslint ."
   },
   "repository": {
     "type": "git",
@@ -22,5 +23,11 @@
   "homepage": "https://github.com/Beast-Code9999/Squid_Game_Three_JS#readme",
   "dependencies": {
     "concurrently": "^9.2.0"
-  }
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0"
+  },
+  "type": "module"
 }

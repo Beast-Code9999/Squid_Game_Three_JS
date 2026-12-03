@@ -45,50 +45,31 @@ git clone https://github.com/Beast-Code9999/Squid_Game_Three_JS.git
 cd Squid_Game_Three_JS
 ```
 
-2. **Install dependencies**
+2. **Install dependencies** (root, client and server)
 ```bash
 npm install
+cd client && npm install && cd ..
+cd server && npm install && cd ..
 ```
 
-3. **Start the development server**
+3. **Start the game server and the client together**
 ```bash
 npm run dev
 ```
 
-4. **Open your browser**
+4. **Open the game in two browser windows**
 ```
 http://localhost:5173
 ```
 
-The game should now be running locally on your machine!
+A match needs at least 2 players. When the page is served from `localhost`, the client connects to the local server on port 3000 automatically (see `client/src/config/env.js`).
 
-### Running Backend Server (Optional)
+### Checks
 
-If you want to run your own game server instead of using the deployed one:
-
-1. **Navigate to server directory**
 ```bash
-cd server
+npm test       # unit tests for the shared game rules
+npm run lint   # ESLint for client, server and shared code
 ```
-
-2. **Install server dependencies**
-```bash
-npm install
-```
-
-3. **Start the server**
-```bash
-npm start
-```
-
-4. **Update client configuration**
-
-In `client/src/config.js`, change the server URL to:
-```javascript
-const SERVER_URL = 'http://localhost:3000';
-```
-
-The server will run on `http://localhost:3000`
 
 ## How to Play
 
@@ -107,19 +88,22 @@ The server will run on `http://localhost:3000`
 ## Project Structure
 ```
 Squid_Game_Three_JS/
-├── client/                 # Frontend application
-│   ├── src/
-│   │   ├── main.js        # Entry point
-│   │   ├── game/          # Game logic
-│   │   ├── scenes/        # Three.js scenes
-│   │   └── utils/         # Helper functions
-│   └── index.html
+├── client/                    # Browser game (Vite + Three.js)
+│   ├── public/                # Models, textures, sounds
+│   └── src/
+│       ├── main.js            # Startup and the frame loop
+│       ├── levels/            # One class per game mode (enter / update / exit)
+│       ├── game/              # Game objects and Red Light Green Light state
+│       ├── ui/                # Overlays and menus
+│       ├── core/              # Scene, camera, renderer, controls, lighting
+│       └── networking/        # Socket.IO client
 │
-├── server/                 # Backend server
-│   ├── server.js          # Socket.io server
-│   └── gameLogic.js       # Game state management
+├── server/
+│   └── server.js              # Socket.IO server: rooms, match flow, move checks
 │
-└── assets/                 # 3D models, textures, sounds
+└── shared/                    # Rules and config used by both client and server
+    ├── config.js              # Field layout, finish line, player speed
+    └── rlgl.js                # Seeded red/green light timeline
 ```
 
 ## Academic Project
