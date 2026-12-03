@@ -11,14 +11,15 @@ import { keys, setupControls, getMovementVector } from './core/controls.js'
 import { 
     gameState, 
     startGame, 
+    updateMatch,
+    eliminateLocalPlayer,
     checkMovement, 
     updateDoll,
     checkWinCondition,
-    checkTimeout,
-    stopDollSong
+    checkTimeout
 } from './game/gameState.js'
 import { TimerDisplay, updateTimerDisplay } from './game/timer.js'
-import { GameConfig } from './config/gameConfig.js'
+import { GameConfig, FINISH_Z, PLAYER_START_Z } from './config/gameConfig.js'
 import { applyHeadBob } from './core/controls.js'
 import { Walls } from './game/walls.js'
 import { checkBoundaries } from './game/boundaries.js'
@@ -91,7 +92,7 @@ scene.add(playground)
 
 // Create and add player
 const player = Player()
-player.position.set(0, 0, GameConfig.field.depth * GameConfig.player.startZRatio - 5)
+player.position.set(0, 0, PLAYER_START_Z)
 scene.add(player)
 
 // Network setup
@@ -112,13 +113,10 @@ networkManager.onRLGLCompletionUpdate = (data) => {
     updateWaitingOverlay(data.completed, data.total)
 }
 
-// The server eliminated us (e.g. it decided the round timed out)
-networkManager.onLocalEliminated = () => {
-    if (currentLevel !== 'rlgl' || gameState.phase === 'ended' || gameState.phase === 'waiting-for-players') return
-    gameState.phase = 'ended'
-    gameState.eliminated = true
-    stopDollSong()
-    createRLGLDefeatedUI("Time's up!")
+// The server eliminated us: it saw us move during red light, or time ran out
+networkManager.onLocalEliminated = (data) => {
+    if (currentLevel !== 'rlgl' || !eliminateLocalPlayer()) return
+    createRLGLDefeatedUI(data.reason === 'moved' ? 'You moved during red light!' : "Time's up!")
 }
 
 // The match ended early: we were the last player standing
@@ -311,10 +309,13 @@ const gameUI = new GameUI3D(scene, camera)
 
 setupControls(camera, player)
 
-const moveSpeed = 70.5
-const sprintMultiplier = 1.2
+const moveSpeed = GameConfig.player.speed
+const sprintMultiplier = GameConfig.player.sprintMultiplier
 let previousTime = performance.now()
-const MAX_DELTA_TIME = 0.05
+// Longest frame step we simulate. Big enough that slow machines (down to
+// 10 FPS) still move at full speed; small enough that coming back to a
+// background tab doesn't apply seconds of movement in one frame.
+const MAX_DELTA_TIME = 0.1
 
 createRLGLInstructions().then(() => {
     hasShownInstructions = true
@@ -366,8 +367,8 @@ networkManager.onGameStart = (data) => {
     readyUI.container.style.display = 'none'
     
     gameStartedFromNetwork = true
-    startGame()
-    gameState.startTime = data.startTime
+    // The seed gives every player the same red/green light timeline
+    startGame(data.seed)
 }
 
 const bots = []
@@ -422,11 +423,11 @@ function animate() {
     previousTime = currentTime
     
     if (currentLevel === 'rlgl') {
-        updateDoll(doll, deltaTime)
+        updateMatch(currentTime)
+        updateDoll(doll)
         
-        const finishZ = -GameConfig.field.depth * GameConfig.finishLine.zRatio + GameConfig.finishLine.zOffset
         bots.forEach(bot => {
-            updateBot(bot, deltaTime, finishZ, gameState)
+            updateBot(bot, deltaTime, FINISH_Z, gameState)
         })
     }
     
@@ -491,13 +492,11 @@ function animate() {
         }
     }
     
-    if (currentLevel === 'rlgl' && gameState.phase !== 'ended' && gameState.phase !== 'waiting' && gameState.phase !== 'waiting-for-players') {
-        const timeElapsed = (Date.now() - gameState.startTime) / 1000
-        const timeRemaining = Math.max(0, GameConfig.rlgl.durationSeconds - timeElapsed)
-        updateTimerDisplay(timer, timeRemaining)
+    if (currentLevel === 'rlgl' && gameState.light !== 'waiting') {
+        updateTimerDisplay(timer, gameState.timeRemaining)
     }
     
-    if (currentLevel === 'rlgl' && gameState.phase !== 'ended' && gameState.phase !== 'waiting' && gameState.phase !== 'waiting-for-players') {
+    if (currentLevel === 'rlgl' && gameState.status === 'playing') {
         const speed = keys.shift ? moveSpeed * sprintMultiplier : moveSpeed
         const movement = getMovementVector(player, speed, deltaTime)
         
@@ -535,7 +534,6 @@ function animate() {
             createRLGLDefeatedUI()
         } else if (checkWinCondition(player.position.z)) {
             networkManager.sendLevelComplete('rlgl')
-            gameState.phase = 'waiting-for-players'
             localPlayerFinishedRLGL = true
             console.log('Finished RLGL! Waiting for other players...')
             

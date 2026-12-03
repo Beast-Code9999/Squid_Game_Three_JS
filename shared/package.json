@@ -1,0 +1,9 @@
+{
+  "name": "squid-game-shared",
+  "private": true,
+  "description": "Game rules and config shared by the client and the server",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

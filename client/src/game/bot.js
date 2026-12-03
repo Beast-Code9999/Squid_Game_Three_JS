@@ -111,13 +111,18 @@ function Bot(name, speedMultiplier = 1) {
 }
 
 function updateBot(bot, deltaTime, finishZ, gameState) {
-    if (bot.userData.eliminated || gameState.phase === 'ended') return
     if (!bot.userData.modelLoaded) return
+    if (bot.userData.eliminated) {
+        fadeOut(bot, deltaTime)
+        return
+    }
+    // Bots follow the doll, so they keep playing after the local player is out
+    if (gameState.light !== 'greenLight' && gameState.light !== 'redLight') return
     
     const parts = bot.userData.parts
     const model = bot.userData.modelGroup
     
-    if (gameState.phase === 'greenLight' && !gameState.dollTurning) {
+    if (gameState.light === 'greenLight' && !gameState.dollTurning) {
         bot.userData.isMoving = true
         const speed = 7 * bot.userData.speedMultiplier
         bot.position.z -= speed * deltaTime
@@ -186,7 +191,7 @@ function updateBot(bot, deltaTime, finishZ, gameState) {
             bot.userData.eliminated = true
         }
         
-    } else if (gameState.phase === 'redLight' && !gameState.dollTurning) {
+    } else if (gameState.light === 'redLight' && !gameState.dollTurning) {
         if (bot.userData.isMoving) {
             const catchChance = 0.3 + (0.4 * bot.userData.speedMultiplier)
             if (Math.random() < catchChance * deltaTime) {
@@ -216,18 +221,23 @@ function updateBot(bot, deltaTime, finishZ, gameState) {
         }
     }
     
-    // Fade out eliminated bots
-    if (bot.userData.eliminated) {
-        bot.traverse((child) => {
-            if (child.material) {
-                if (!child.material.transparent) {
-                    child.material.transparent = true
-                    child.material.opacity = 1
-                }
-                child.material.opacity = Math.max(0, child.material.opacity - deltaTime * 0.5)
+}
+
+// Fade out an eliminated (or finished) bot, then hide it
+function fadeOut(bot, deltaTime) {
+    if (!bot.visible) return
+    let opacity = 0
+    bot.traverse((child) => {
+        if (child.material) {
+            if (!child.material.transparent) {
+                child.material.transparent = true
+                child.material.opacity = 1
             }
-        })
-    }
+            child.material.opacity = Math.max(0, child.material.opacity - deltaTime * 0.5)
+            opacity = Math.max(opacity, child.material.opacity)
+        }
+    })
+    if (opacity === 0) bot.visible = false
 }
 
 export { Bot, updateBot }

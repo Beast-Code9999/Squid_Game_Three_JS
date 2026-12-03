@@ -1,7 +1,9 @@
-const express = require('express')
-const http = require('http')
-const { Server } = require('socket.io')
-const cors = require('cors')
+import express from 'express'
+import http from 'node:http'
+import { Server } from 'socket.io'
+import cors from 'cors'
+import { RLGL_RULES, buildRLGLSchedule, getLightAt, randomSeed } from '../shared/rlgl.js'
+import { FINISH_Z, FINISH_BUFFER, PLAYER_START_Z, PLAYER_MAX_SPEED } from '../shared/config.js'
 
 const app = express()
 app.use(cors())
@@ -25,12 +27,32 @@ const PORT = process.env.PORT || 3000
 const rooms = new Map()
 const ROOM_SIZE = 20
 
-// Keep in sync with GameConfig.rlgl.durationSeconds in client/src/config/gameConfig.js
-// (can be overridden with an env var for testing)
-const RLGL_DURATION_MS = Number(process.env.RLGL_DURATION_MS) || 45000
+// Round rules come from /shared so the client and server always agree.
+// The duration can be shortened with an env var for testing.
+const RULES = {
+  ...RLGL_RULES,
+  durationMs: Number(process.env.RLGL_DURATION_MS) || RLGL_RULES.durationMs
+}
+
 // Extra time before the server times players out itself, to allow for
-// network lag and client clock drift
+// network lag and slow clients
 const RLGL_TIMEOUT_GRACE_MS = 3000
+
+// Clients start their timeline when game-start arrives, so they run behind the
+// server by their latency, and their moves arrive later again. Only judge
+// red-light movement once the doll has been watching for this long.
+const RED_LIGHT_GRACE_MS = 500
+
+// How far a player may move while the doll watches before the server
+// eliminates them. Looser than the client's own check, as a backstop.
+const RED_LIGHT_TOLERANCE = 0.5
+
+// Slack for the speed check, to absorb network jitter and bursts of messages
+const SPEED_SLACK_MS = 300
+const SPEED_SLACK_DISTANCE = 1
+
+// A finish claim must come from a player whose last position is this close to the line
+const FINISH_TOLERANCE = 2
 
 io.on('connection', (socket) => {
   console.log('Player connected:', socket.id)
@@ -46,7 +68,9 @@ io.on('connection', (socket) => {
     room.players.set(socket.id, {
       id: socket.id,
       name: data.name || `Player ${socket.id.slice(0, 4)}`,
-      position: { x: 0, y: 0, z: 145 },
+      position: { x: 0, y: 0, z: PLAYER_START_Z },
+      lastMoveTime: 0,
+      watchAnchor: null,
       rotation: { x: 0, y: 0, z: 0 },
       eliminated: false,
       ready: false,
@@ -105,10 +129,24 @@ io.on('connection', (socket) => {
     if (!room) return
 
     const player = room.players.get(socket.id)
-    if (!player) return
+    if (!player || !isValidPosition(data.position)) return
+
+    if (isInRLGL(room) && !player.eliminated && !player.completedRLGL) {
+      if (!isPlausibleMove(player, data.position)) {
+        // Too far, too fast: ignore it. The player's next honest update
+        // is accepted once enough time has passed to cover the distance.
+        return
+      }
+      if (movedWhileWatched(room, player, data.position)) {
+        player.position = data.position
+        eliminatePlayer(socket.roomId, player, 'moved')
+        return
+      }
+    }
 
     player.position = data.position
     player.rotation = data.rotation
+    player.lastMoveTime = Date.now()
 
     socket.to(socket.roomId).emit('player-moved', {
       id: socket.id,
@@ -152,6 +190,12 @@ io.on('connection', (socket) => {
     if (!player || player.eliminated) return
 
     if (data.level === 'rlgl') {
+      if (!isInRLGL(room) || player.completedRLGL) return
+      if (player.position.z > FINISH_Z - FINISH_BUFFER + FINISH_TOLERANCE) {
+        console.log(`Rejected finish from ${socket.id}: last position z=${player.position.z}`)
+        return
+      }
+
       console.log(`Player ${socket.id} completed RLGL`)
       player.completedRLGL = true
 
@@ -301,10 +345,58 @@ function createRoom() {
     gameOver: false,
     gameState: 'waiting',
     rlglTimeout: null,
+    seed: null,
+    schedule: null,
     tugOfWarStarted: false,
     tugOfWarRace: null
   })
   return roomId
+}
+
+// Server-side elimination. Sent to the whole room, including the player
+// themselves, who may not know yet.
+function eliminatePlayer(roomId, player, reason, checkCompletion = true) {
+  if (player.eliminated) return
+  player.eliminated = true
+  console.log(`Eliminated ${player.id} (${reason})`)
+  io.to(roomId).emit('player-eliminated', { id: player.id, reason })
+  if (checkCompletion) checkRLGLCompletion(roomId)
+}
+
+function isInRLGL(room) {
+  return room.gameStarted && !room.tugOfWarStarted && !room.gameOver
+}
+
+function isValidPosition(p) {
+  return p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)
+}
+
+function distance2D(a, b) {
+  return Math.hypot(a.x - b.x, a.z - b.z)
+}
+
+function isPlausibleMove(player, position) {
+  const elapsedMs = Date.now() - player.lastMoveTime
+  const maxDistance =
+    PLAYER_MAX_SPEED * (elapsedMs + SPEED_SLACK_MS) / 1000 + SPEED_SLACK_DISTANCE
+  return distance2D(player.position, position) <= maxDistance
+}
+
+// True if the player has moved since the doll started watching them
+function movedWhileWatched(room, player, position) {
+  const light = getLightAt(room.schedule, Date.now() - room.gameStartTime, RULES)
+  const watchedFor = light.msIntoSegment - RULES.turnDurationMs
+
+  if (!light.watching || watchedFor < RED_LIGHT_GRACE_MS) {
+    player.watchAnchor = null
+    return false
+  }
+
+  // Remember where they stood when the doll started watching
+  if (!player.watchAnchor || player.watchAnchor.segment !== light.index) {
+    player.watchAnchor = { segment: light.index, x: player.position.x, z: player.position.z }
+  }
+  return distance2D(player.watchAnchor, position) > RED_LIGHT_TOLERANCE
 }
 
 function getAlivePlayers(room) {
@@ -349,13 +441,17 @@ function startCountdown(roomId) {
 
       room.gameStarted = true
       room.gameStartTime = Date.now()
+      room.seed = randomSeed()
+      room.schedule = buildRLGLSchedule(room.seed, RULES)
 
       io.to(roomId).emit('game-start', {
-        startTime: room.gameStartTime
+        startTime: room.gameStartTime,
+        seed: room.seed
       })
 
       room.players.forEach(player => {
         player.ready = false
+        player.lastMoveTime = room.gameStartTime
       })
 
       room.gameStarting = false
@@ -364,7 +460,7 @@ function startCountdown(roomId) {
       // (closed laptop lid, frozen tab, clock drift, tampering)
       room.rlglTimeout = setTimeout(() => {
         timeOutRLGL(roomId)
-      }, RLGL_DURATION_MS + RLGL_TIMEOUT_GRACE_MS)
+      }, RULES.durationMs + RLGL_TIMEOUT_GRACE_MS)
     }
 
     count--
@@ -378,11 +474,7 @@ function timeOutRLGL(roomId) {
 
   getAlivePlayers(room)
     .filter(p => !p.completedRLGL)
-    .forEach(p => {
-      p.eliminated = true
-      // Sent to the whole room, including the player themselves
-      io.to(roomId).emit('player-eliminated', { id: p.id })
-    })
+    .forEach(p => eliminatePlayer(roomId, p, 'timeout', false))
 
   checkRLGLCompletion(roomId)
 }
