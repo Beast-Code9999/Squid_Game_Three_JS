@@ -10,6 +10,37 @@ let current = null
  * stats:      { eliminatedCount }
  */
 function createEndGameUI(isWinner, winnerData, loserData, stats = {}) {
+    showResult({
+        isWinner,
+        title: isWinner ? '🏆 Victory!' : '💀 Defeated',
+        subtitle: `Winner: ${winnerData.name}`,
+        winnerData,
+        stats
+    })
+}
+
+/**
+ * The end of a match, from the server's game-over event.
+ * Everyone still in at the end wins; there may be several, or none.
+ */
+function showMatchResult({ winners = [], eliminatedCount = 0 }, myId) {
+    const isWinner = winners.some(w => w.id === myId)
+    const names = winners.map(w => (w.id === myId ? 'You' : w.name))
+
+    let subtitle = 'Nobody survived.'
+    if (names.length === 1) subtitle = `Winner: ${names[0]}`
+    else if (names.length > 1) subtitle = `Survivors: ${names.join(', ')}`
+
+    showResult({
+        isWinner,
+        title: isWinner ? '🏆 Victory!' : winners.length === 0 ? 'No winner' : '💀 Defeated',
+        subtitle,
+        winnerData: {},
+        stats: { eliminatedCount }
+    })
+}
+
+function showResult({ isWinner, title, subtitle, winnerData, stats }) {
     removeEndGameUI()
 
     const typingStats = winnerData.time != null
@@ -30,8 +61,8 @@ function createEndGameUI(isWinner, winnerData, loserData, stats = {}) {
     })
 
     const { overlay, card } = cardOverlay({ variant: isWinner ? 'gold' : 'danger', modal: true }, [
-        el('h1', { className: 'title', text: isWinner ? '🏆 Victory!' : '💀 Defeated' }),
-        el('p', { className: 'subtitle', text: `Winner: ${winnerData.name}` }),
+        el('h1', { className: 'title', text: title }),
+        el('p', { className: 'subtitle', text: subtitle }),
         typingStats,
         eliminated,
         el('div', { className: 'btn-row' }, playAgain)
@@ -58,4 +89,4 @@ function removeEndGameUI() {
     }
 }
 
-export { createEndGameUI, removeEndGameUI }
+export { createEndGameUI, showMatchResult, removeEndGameUI }

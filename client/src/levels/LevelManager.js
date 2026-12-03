@@ -12,10 +12,11 @@ export class LevelManager {
         this.levels.set(name, level)
     }
 
-    switchTo(name) {
+    // data is passed to the level's enter(), e.g. the round-intro event
+    switchTo(name, data) {
         const next = this.levels.get(name)
         if (!next) throw new Error(`Unknown level: ${name}`)
-        if (next === this.current) return
+        if (next === this.current && !data) return
 
         if (this.current) {
             this.current.active = false
@@ -26,7 +27,7 @@ export class LevelManager {
         next.active = true
         // enter() may be async (e.g. waiting for an instructions screen);
         // levels check this.active after awaiting in case we switched away
-        next.enter()
+        next.enter(data)
     }
 
     update(deltaTime, now) {

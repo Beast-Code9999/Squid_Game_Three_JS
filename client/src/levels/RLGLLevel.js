@@ -31,7 +31,6 @@ import { createRLGLHud } from '../ui/RLGLHud.js'
 import { createRLGLInstructions } from '../ui/InstructionsUI.js'
 import { createRLGLDefeatedUI, createRLGLVictoryUI, removeRLGLEndGameUI } from '../ui/RLGLEndGameUI.js'
 import { showWaitingOverlay, updateWaitingOverlay, hideWaitingOverlay } from '../ui/WaitingOverlay.js'
-import { createEndGameUI } from '../game/tugofwar/EndGameUI.js'
 
 const BOT_COUNT = 15
 
@@ -144,19 +143,13 @@ export class RLGLLevel extends Level {
 
         this.listen('wait-for-players', (data) => showWaitingOverlay(data.completed, data.total))
         this.listen('rlgl-completion-update', (data) => updateWaitingOverlay(data.completed, data.total))
+    }
 
-        this.listen('all-players-ready-tug', () => {
-            hideWaitingOverlay()
-            this.later(() => this.game.levels.switchTo('tug'), 1000)
-        })
-
-        // Everyone else was eliminated or left: we win outright
-        this.listen('game-over', (data) => {
-            if (!data.winner || data.winner.id !== this.game.network.playerId) return
-            hideWaitingOverlay()
-            removeRLGLEndGameUI()
-            createEndGameUI(true, { name: 'You' }, null, { eliminatedCount: data.eliminatedCount || 0 })
-        })
+    // The match is over: clear this round's popups for the result screen
+    handleGameOver() {
+        hideWaitingOverlay()
+        removeRLGLEndGameUI()
+        return false
     }
 
     // ========== EVERY FRAME ==========

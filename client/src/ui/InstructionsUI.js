@@ -1,5 +1,6 @@
 // client/src/ui/InstructionsUI.js
 import { el, cardOverlay } from './dom.js'
+import { ROUND_RULES } from './roundRules.js'
 
 /**
  * Shows a rules card. Resolves when the player presses a key or clicks.
@@ -32,23 +33,8 @@ function showInstructions(title, rules) {
     })
 }
 
-const key = (text) => el('kbd', { text })
-
 function createRLGLInstructions() {
-    return showInstructions('Red Light, Green Light', [
-        ['Objective', 'Reach the finish line before time runs out.'],
-        ['🟢 Green light', ['Move: ', key('W'), ' ', key('A'), ' ', key('S'), ' ', key('D'), ' · Sprint: ', key('Shift'), ' · Look: mouse (click to capture)']],
-        ['🔴 Red light', 'Freeze! Once the doll has turned round, any movement eliminates you.'],
-        ['Tip', 'You are safe while the doll is still turning, so stop as soon as the song ends.']
-    ])
+    return showInstructions('Red Light, Green Light', ROUND_RULES.rlgl)
 }
 
-function createTugOfWarInstructions() {
-    return showInstructions('Tug of War', [
-        ['Objective', 'Type the paragraph faster than your opponents.'],
-        ['How to play', ['Type each word exactly, including punctuation, then press ', key('Space'), '.']],
-        ['Winner', 'First to finish pulls everyone else off the platform.']
-    ])
-}
-
-export { createRLGLInstructions, createTugOfWarInstructions }
+export { createRLGLInstructions }

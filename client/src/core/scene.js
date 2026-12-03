@@ -62,4 +62,14 @@ function setupRLGLScene() {
     scene.fog = new THREE.Fog(0x87CEEB, 100, 500)
 }
 
-export { scene, setupTugScene, setupRLGLScene }
+// Plain coloured background and fog, for the indoor rounds
+function setupIndoorScene(background, fogDensity = 0.012) {
+    const rlglSky = scene.getObjectByName('rlglSky')
+    if (rlglSky) {
+        scene.remove(rlglSky)
+    }
+    scene.background = new THREE.Color(background)
+    scene.fog = new THREE.FogExp2(background, fogDensity)
+}
+
+export { scene, setupTugScene, setupRLGLScene, setupIndoorScene }

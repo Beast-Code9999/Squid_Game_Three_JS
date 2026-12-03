@@ -21,7 +21,11 @@ export class Level {
         this._timers = []
     }
 
-    enter() {}
+    // data: the round-intro event when the server starts this round
+    enter(data) {}
+
+    // The match is over. Return true if the level shows the result itself.
+    handleGameOver(data) { return false }
 
     // deltaTime is in seconds; now is performance.now()
     update(deltaTime, now) {}

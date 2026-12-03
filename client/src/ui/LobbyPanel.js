@@ -29,6 +29,10 @@ export function createLobbyPanel({ onReadyChange }) {
 
     function update({ players, minPlayers }, myId) {
         heading.textContent = `Lobby · ${plural(players.length, 'player')}`
+        // The lobby only updates before the match, so a countdown that was
+        // running has been called off (someone left)
+        panel.hidden = false
+        countdown.classList.remove('countdown--show')
 
         list.replaceChildren(...players.map(player => el('li', {
             className: player.id === myId ? 'lobby__player lobby__player--me' : 'lobby__player'

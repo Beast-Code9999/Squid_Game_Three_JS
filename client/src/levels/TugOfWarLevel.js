@@ -9,7 +9,6 @@ import { createProgressUI, updateProgressUI, setPlayerNames, removeProgressUI } 
 import { createTypingUI, startTyping, destroyTypingUI } from '../game/tugofwar/typingUI.js'
 import { tugOfWarParagraphs } from '../game/tugofwar/paragraphs.js'
 import { createEndGameUI } from '../game/tugofwar/EndGameUI.js'
-import { createTugOfWarInstructions } from '../ui/InstructionsUI.js'
 import { createTugReadyUI, removeTugReadyUI } from '../ui/TugReadyUI.js'
 
 const LOCAL_COLOR = 0x4ecdc4
@@ -24,13 +23,8 @@ const END_ANIMATION_SECONDS = 3
 const END_SCREEN_DELAY_MS = 3500
 
 export class TugOfWarLevel extends Level {
-    constructor(game) {
-        super(game)
-        this.instructionsShown = false
-    }
-
-    async enter() {
-        const { camera } = this.game
+    enter() {
+        const { camera, network } = this.game
 
         setupTugScene()
         setLookTarget(null, null)
@@ -45,9 +39,15 @@ export class TugOfWarLevel extends Level {
 
         const platformTop = this.tugScene.userData.platformHeight + 1
         const playerY = platformTop + 2
+
+        // Players who are out watch from the side of whoever is listed first
+        this.spectating = network.eliminated
+        const typists = [...network.players.values()].filter(p => !p.eliminated)
+        this.focusId = this.spectating ? typists[0]?.id : network.playerId
+        this.leftName = this.spectating ? (typists[0]?.name || 'Player') : 'You'
         this.opponentName = this.pickOpponentName()
 
-        this.left = this.add(createTugPlayer(LOCAL_COLOR, 'You', 'left'))
+        this.left = this.add(createTugPlayer(LOCAL_COLOR, this.leftName, 'left'))
         this.left.userData.baseY = playerY
         this.left.position.set(-40, playerY, 0)
 
@@ -56,20 +56,21 @@ export class TugOfWarLevel extends Level {
         this.right.position.set(40, playerY, 0)
 
         createProgressUI()
-        setPlayerNames('You', this.opponentName)
+        setPlayerNames(this.leftName, this.opponentName)
 
         this.localProgress = 0
         this.opponentProgress = new Map() // player id -> percentage
         this.paragraph = null
         this.endAnimation = null
+        this.raceEnded = false
 
-        // Subscribe before awaiting, so no server events are missed
         this.listenToServer()
 
-        if (!this.instructionsShown) {
-            await createTugOfWarInstructions()
-            this.instructionsShown = true
-            if (!this.active) return
+        if (this.spectating) {
+            this.spectatorPanel = createTugReadyUI()
+            this.spectatorPanel.readyButton.remove()
+            this.spectatorPanel.readyStatus.textContent = "You're out. Watching the race…"
+            return
         }
 
         createTypingUI({
@@ -83,7 +84,7 @@ export class TugOfWarLevel extends Level {
     }
 
     pickOpponentName() {
-        const opponents = [...this.game.network.players.values()].filter(p => !p.eliminated)
+        const opponents = [...this.game.network.players.values()].filter(p => !p.eliminated && p.id !== this.focusId)
         if (opponents.length === 1) return opponents[0].name
         if (opponents.length > 1) return `${opponents.length} opponents`
         return 'Opponent'
@@ -129,12 +130,13 @@ export class TugOfWarLevel extends Level {
 
         this.listen('tug-ready-update', (data) => {
             const status = document.getElementById('tug-ready-status')
-            if (status) {
+            if (status && !this.spectating) {
                 status.textContent = `${data.ready}/${data.total} players ready`
             }
         })
 
         this.listen('tug-typing-start', () => {
+            if (this.spectating) return
             removeTugReadyUI()
             if (this.paragraph) {
                 this.later(() => startTyping(this.paragraph), 1000)
@@ -142,28 +144,35 @@ export class TugOfWarLevel extends Level {
         })
 
         this.listen('race-progress', (data) => {
-            this.opponentProgress.set(data.playerId, data.percentage)
+            if (data.playerId === this.focusId) {
+                this.localProgress = data.percentage
+            } else {
+                this.opponentProgress.set(data.playerId, data.percentage)
+            }
             this.refreshProgress()
         })
 
         this.listen('tug-race-end', (data) => {
+            this.raceEnded = true
+            // The left side wins the animation if it's who we're following
+            const leftWon = data.winner.playerId === this.focusId
             const isWinner = data.winner.playerId === network.playerId
-            this.endAnimation = { isWinner, elapsed: 0 }
+            this.endAnimation = { isWinner: leftWon, elapsed: 0 }
 
             this.later(() => {
+                this.removeUI()
                 const winner = isWinner ? { ...data.winner, name: 'You' } : data.winner
-                const loser = { name: isWinner ? this.opponentName : 'You' }
-                createEndGameUI(isWinner, winner, loser, { eliminatedCount: data.eliminatedCount || 0 })
-                removeProgressUI()
+                createEndGameUI(isWinner, winner, null, { eliminatedCount: data.eliminatedCount || 0 })
             }, END_SCREEN_DELAY_MS)
         })
+    }
 
-        // Everyone else left: we win outright
-        this.listen('game-over', (data) => {
-            if (!data.winner || data.winner.id !== network.playerId) return
-            this.removeUI()
-            createEndGameUI(true, { name: 'You' }, null, { eliminatedCount: data.eliminatedCount || 0 })
-        })
+    // After a race, this level shows the result itself once the rope
+    // animation has played
+    handleGameOver() {
+        if (this.raceEnded) return true
+        this.removeUI()
+        return false
     }
 
     // ========== EVERY FRAME ==========

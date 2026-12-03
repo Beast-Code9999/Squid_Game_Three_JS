@@ -10,8 +10,23 @@ const FORWARDED_EVENTS = [
   'game-start',
   'wait-for-players',
   'rlgl-completion-update',
-  'all-players-ready-tug',
+  // Any round
+  'round-intro',
   'game-over',
+  // Candy carving
+  'candy-start',
+  'candy-progress',
+  // Marbles
+  'marbles-start',
+  'marbles-turn',
+  'marbles-chosen',
+  'marbles-result',
+  'marbles-pair-over',
+  // Stepping stones
+  'stones-start',
+  'stones-turn',
+  'stones-result',
+  'stones-crossed',
   // Tug of War
   'tug-race-start',
   'race-progress',
@@ -27,6 +42,7 @@ const FORWARDED_EVENTS = [
  * Listen with on(event, handler), which returns a function that removes the
  * listener. Besides the server events above, it emits:
  *   'local-eliminated'   the server eliminated this player
+ *   'player-left'        { id } another player disconnected
  *   'connection-change'  { status: 'connecting' | 'connected' | 'disconnected' }
  *
  * connect() opens the connection straight away (the free server can take a
@@ -43,6 +59,7 @@ class NetworkManager {
     this.status = 'connecting'
     this.playerName = null     // set by join()
     this.inMatch = false       // a match has started; rejoining can't resume it
+    this.eliminated = false    // this player is out of the match
   }
 
   on(event, handler) {
@@ -86,6 +103,16 @@ class NetworkManager {
       this.inMatch = true
     })
 
+    this.socket.on('round-intro', (data) => {
+      this.inMatch = true
+      // Bring everyone's state in line with the server's list of who is still in
+      const alive = new Set(data.alive.map(p => p.id))
+      this.eliminated = !alive.has(this.playerId)
+      this.players.forEach((player, id) => {
+        player.eliminated = !alive.has(id)
+      })
+    })
+
     this.socket.on('joined-room', (data) => {
       this.roomId = data.roomId
       this.playerId = data.playerId
@@ -104,6 +131,7 @@ class NetworkManager {
 
     this.socket.on('player-left', (data) => {
       this.players.delete(data.id)
+      this.emit('player-left', data)
     })
 
     this.socket.on('player-moved', (data) => {
@@ -117,6 +145,7 @@ class NetworkManager {
     this.socket.on('player-eliminated', (data) => {
       // The server can eliminate us too (moved during red light, time ran out)
       if (data.id === this.playerId) {
+        this.eliminated = true
         this.emit('local-eliminated', data)
         return
       }
@@ -167,6 +196,20 @@ class NetworkManager {
 
   sendTypingComplete(time, wpm) {
     this.send('typing-complete', { time, wpm })
+  }
+
+  // ========== OTHER ROUNDS ==========
+
+  /** samples: [[x, y, t, down], ...] */
+  sendCandyTrace(samples) { this.send('candy-trace', { samples }) }
+  sendMarblesHide(count) { this.send('marbles-hide', { count }) }
+  sendMarblesGuess(bet, odd) { this.send('marbles-guess', { bet, odd }) }
+  sendStonesJump(side) { this.send('stones-jump', { side }) }
+
+  /** Name of a player by id, 'You' for this player */
+  nameOf(id) {
+    if (id === this.playerId) return 'You'
+    return this.players.get(id)?.name || 'Someone'
   }
 }
 
