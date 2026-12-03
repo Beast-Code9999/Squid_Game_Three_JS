@@ -1,9 +1,9 @@
 // client/src/ui/RLGLEndGameUI.js
 
 /**
- * Creates the defeated popup for RLGL when player moves during red light
+ * Creates the defeated popup for RLGL (moved during red light, or ran out of time)
  */
-export function createRLGLDefeatedUI() {
+export function createRLGLDefeatedUI(reason = 'You moved during red light!') {
     // Remove any existing popup
     removeRLGLEndGameUI()
     
@@ -47,7 +47,7 @@ export function createRLGLDefeatedUI() {
     `
     
     const message = document.createElement('p')
-    message.textContent = 'You moved during red light!'
+    message.textContent = reason
     message.style.cssText = `
         margin: 0 0 40px 0;
         font-size: 24px;

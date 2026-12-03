@@ -14,7 +14,8 @@ import {
     checkMovement, 
     updateDoll,
     checkWinCondition,
-    checkTimeout
+    checkTimeout,
+    stopDollSong
 } from './game/gameState.js'
 import { TimerDisplay, updateTimerDisplay } from './game/timer.js'
 import { GameConfig } from './config/gameConfig.js'
@@ -31,7 +32,9 @@ import { createRLGLInstructions } from './ui/InstructionsUI.js'
 import { removeTugReadyUI } from './ui/TugReadyUI.js'
 import { createTugPlayer, animateTugPlayer } from './game/tugofwar/TugPlayer.js'
 import { createProgressUI, updateProgressUI, setPlayerNames, removeProgressUI } from './game/tugofwar/ProgressUI.js'
-import { createRLGLDefeatedUI, createRLGLVictoryUI } from './ui/RLGLEndGameUI.js'
+import { createRLGLDefeatedUI, createRLGLVictoryUI, removeRLGLEndGameUI } from './ui/RLGLEndGameUI.js'
+import { createEndGameUI } from './game/tugofwar/EndGameUI.js'
+import { destroyTypingUI } from './game/tugofwar/typingUI.js'
 
 // Create camera and renderer
 const camera = Camera()
@@ -107,6 +110,31 @@ networkManager.onWaitForPlayers = (data) => {
 networkManager.onRLGLCompletionUpdate = (data) => {
     console.log(`Progress: ${data.completed}/${data.total} players finished`)
     updateWaitingOverlay(data.completed, data.total)
+}
+
+// The server eliminated us (e.g. it decided the round timed out)
+networkManager.onLocalEliminated = () => {
+    if (currentLevel !== 'rlgl' || gameState.phase === 'ended' || gameState.phase === 'waiting-for-players') return
+    gameState.phase = 'ended'
+    gameState.eliminated = true
+    stopDollSong()
+    createRLGLDefeatedUI("Time's up!")
+}
+
+// The match ended early: we were the last player standing
+// (everyone else was eliminated or left)
+networkManager.onGameOver = (data) => {
+    if (!data.winner || data.winner.id !== networkManager.playerId) return
+
+    hideWaitingOverlay()
+    removeRLGLEndGameUI()
+    removeTugReadyUI()
+    removeProgressUI()
+    destroyTypingUI()
+
+    createEndGameUI(true, { name: 'You' }, null, {
+        eliminatedCount: data.eliminatedCount || 0
+    })
 }
 
 networkManager.onAllPlayersReadyTug = () => {
@@ -286,6 +314,7 @@ setupControls(camera, player)
 const moveSpeed = 70.5
 const sprintMultiplier = 1.2
 let previousTime = performance.now()
+const MAX_DELTA_TIME = 0.05
 
 createRLGLInstructions().then(() => {
     hasShownInstructions = true
@@ -388,7 +417,8 @@ function animate() {
     requestAnimationFrame(animate)
     
     const currentTime = performance.now()
-    const deltaTime = (currentTime - previousTime) / 1000
+    // Cap the step so a long pause (e.g. switching tabs) can't teleport the player
+    const deltaTime = Math.min((currentTime - previousTime) / 1000, MAX_DELTA_TIME)
     previousTime = currentTime
     
     if (currentLevel === 'rlgl') {
@@ -463,17 +493,8 @@ function animate() {
     
     if (currentLevel === 'rlgl' && gameState.phase !== 'ended' && gameState.phase !== 'waiting' && gameState.phase !== 'waiting-for-players') {
         const timeElapsed = (Date.now() - gameState.startTime) / 1000
-        const timeRemaining = Math.max(0, 45 - timeElapsed)
+        const timeRemaining = Math.max(0, GameConfig.rlgl.durationSeconds - timeElapsed)
         updateTimerDisplay(timer, timeRemaining)
-        
-        if (timeRemaining <= 0 && gameState.phase !== 'ended') {
-            gameState.phase = 'ended'
-            gameState.won = false
-            gameState.eliminated = false
-            
-            // Show defeated popup for timeout
-            createRLGLDefeatedUI()
-        }
     }
     
     if (currentLevel === 'rlgl' && gameState.phase !== 'ended' && gameState.phase !== 'waiting' && gameState.phase !== 'waiting-for-players') {
@@ -507,26 +528,22 @@ function animate() {
             lastSentRotation = { ...player.rotation }
         }
         
-        // Check if player moved during red light
+        // End conditions are exclusive: only one may fire per frame
         if (checkMovement(player.position)) {
+            // Moved during red light
             networkManager.sendEliminated()
-            
-            // Show defeated popup immediately
             createRLGLDefeatedUI()
-        }
-        
-        // Check if player reached finish line
-        if (checkWinCondition(player.position.z)) {
+        } else if (checkWinCondition(player.position.z)) {
             networkManager.sendLevelComplete('rlgl')
             gameState.phase = 'waiting-for-players'
             localPlayerFinishedRLGL = true
             console.log('Finished RLGL! Waiting for other players...')
             
-            // Show victory popup
             createRLGLVictoryUI()
+        } else if (checkTimeout()) {
+            networkManager.sendEliminated()
+            createRLGLDefeatedUI("Time's up!")
         }
-        
-        checkTimeout()
     }
     
     renderer.render(scene, camera)
@@ -538,8 +555,9 @@ window.addEventListener('resize', () => {
     renderer.setSize(window.innerWidth, window.innerHeight)
 })
 
+// Dev-only shortcut: Shift+T skips straight to Tug of War
 window.addEventListener('keydown', (e) => {
-    if (e.key === 'T') {
+    if (import.meta.env.DEV && e.key === 'T') {
         currentLevel = 'tug'
         window.currentLevel = 'tug'
         transitionToTugOfWar(scene, player, walls, playground, doll, timer, bots, camera, networkManager)

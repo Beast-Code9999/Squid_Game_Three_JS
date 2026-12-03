@@ -71,6 +71,7 @@ function createEndGameUI(isWinner, winnerData, loserData, stats) {
             <div style="margin-bottom: 20px; font-size: 32px; color: #4ecdc4;">
                 Winner: ${winnerData.name}
             </div>
+            ${winnerData.time != null ? `
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;">
                 <div>
                     <div style="color: #888; font-size: 16px;">Time</div>
@@ -85,6 +86,7 @@ function createEndGameUI(isWinner, winnerData, loserData, stats) {
                     </div>
                 </div>
             </div>
+            ` : ''}
             ${stats.eliminatedCount > 0 ? `
                 <div style="margin-top: 20px; color: #666; font-size: 18px;">
                     ${stats.eliminatedCount} players eliminated

@@ -1,4 +1,4 @@
-// client/src/game/BotModel.js
+// client/src/game/botModel.js
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 

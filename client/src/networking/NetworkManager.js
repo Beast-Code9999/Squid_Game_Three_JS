@@ -17,6 +17,8 @@ class NetworkManager {
     this.onWaitForPlayers = null
     this.onRLGLCompletionUpdate = null
     this.onAllPlayersReadyTug = null
+    this.onLocalEliminated = null
+    this.onGameOver = null
     
     // Tug of War Callbacks
     this.onTugRaceStart = null
@@ -98,6 +100,13 @@ class NetworkManager {
     })
 
     this.socket.on('player-eliminated', (data) => {
+      // The server can eliminate us too (e.g. the round timed out)
+      if (data.id === this.playerId) {
+        if (this.onLocalEliminated) {
+          this.onLocalEliminated(data)
+        }
+        return
+      }
       const player = this.players.get(data.id)
       if (player) {
         player.eliminated = true
@@ -121,6 +130,13 @@ class NetworkManager {
       console.log('All players ready for Tug of War!')
       if (this.onAllPlayersReadyTug) {
         this.onAllPlayersReadyTug()
+      }
+    })
+
+    this.socket.on('game-over', (data) => {
+      console.log('Game over!', data)
+      if (this.onGameOver) {
+        this.onGameOver(data)
       }
     })
 

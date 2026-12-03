@@ -17,12 +17,18 @@ let gameState = {
 const timings = {
     redLightDuration: 3000,
     turnSpeed: 6,
-    gameTimeout: 120000,
     initialAudioSpeed: 0.8,
     speedIncrement: 0.25
 }
 
 let dollAudio = null
+
+function stopDollSong() {
+    if (dollAudio) {
+        dollAudio.pause()
+        dollAudio = null
+    }
+}
 
 function startGame() {
     gameState.phase = 'greenLight'
@@ -78,6 +84,9 @@ function playSongAndTurn() {
 }
 
 function startRedLight() {
+    // The song's ended/error callbacks can fire after the round is over
+    if (gameState.phase !== 'greenLight') return
+
     gameState.phase = 'redLight'
     gameState.phaseStartTime = Date.now()
     gameState.dollTurning = true
@@ -119,10 +128,7 @@ function checkMovement(currentPosition) {
         if (distance > movementThreshold) {
             gameState.eliminated = true
             gameState.phase = 'ended'
-            if (dollAudio) {
-                dollAudio.pause()
-                dollAudio = null
-            }
+            stopDollSong()
             return true
         }
     } else {
@@ -164,22 +170,17 @@ function checkWinCondition(playerZ) {
         gameState.won = true
         gameState.phase = 'ended'
 
-        if (dollAudio) {
-            dollAudio.pause()
-            dollAudio = null
-        }
+        stopDollSong()
         return true
     }
     return false
 }
 
 function checkTimeout() {
-    if (Date.now() - gameState.startTime > timings.gameTimeout) {
+    if (Date.now() - gameState.startTime > GameConfig.rlgl.durationSeconds * 1000) {
+        gameState.eliminated = true
         gameState.phase = 'ended'
-        if (dollAudio) {
-            dollAudio.pause()
-            dollAudio = null
-        }
+        stopDollSong()
         return true
     }
     return false
@@ -196,10 +197,7 @@ function resetGame() {
     gameState.won = false
     gameState.roundNumber = 0
     
-    if (dollAudio) {
-        dollAudio.pause()
-        dollAudio = null
-    }
+    stopDollSong()
 }
 
 export { 
@@ -209,5 +207,6 @@ export {
     checkMovement, 
     updateDoll, 
     checkWinCondition,
-    checkTimeout
+    checkTimeout,
+    stopDollSong
 }

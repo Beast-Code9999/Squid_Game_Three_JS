@@ -1,6 +1,6 @@
 // client/src/game/bot.js
 import * as THREE from 'three'
-import { BotModel } from './BotModel.js'
+import { BotModel } from './botModel.js'
 import { GameConfig } from '../config/gameConfig.js'
 
 function Bot(name, speedMultiplier = 1) {
