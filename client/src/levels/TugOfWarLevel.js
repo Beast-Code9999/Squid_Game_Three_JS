@@ -1,0 +1,232 @@
+// client/src/levels/TugOfWarLevel.js
+// Tug of War: a typing race. Typing faster pulls the rope your way.
+import { Level } from './Level.js'
+import { setupTugScene } from '../core/scene.js'
+import { setLookTarget } from '../core/controls.js'
+import { createTugOfWarScene } from '../game/tugofwar/TugOfWarScene.js'
+import { createTugPlayer, animateTugPlayer } from '../game/tugofwar/TugPlayer.js'
+import { createProgressUI, updateProgressUI, setPlayerNames, removeProgressUI } from '../game/tugofwar/ProgressUI.js'
+import { createTypingUI, startTyping, destroyTypingUI } from '../game/tugofwar/typingUI.js'
+import { tugOfWarParagraphs } from '../game/tugofwar/paragraphs.js'
+import { createEndGameUI } from '../game/tugofwar/EndGameUI.js'
+import { createTugOfWarInstructions } from '../ui/InstructionsUI.js'
+import { createTugReadyUI, removeTugReadyUI } from '../ui/TugReadyUI.js'
+
+const LOCAL_COLOR = 0x4ecdc4
+const OPPONENT_COLOR = 0xff6b6b
+
+// A lead of this many percentage points pulls the rope fully to one side
+const FULL_PULL_LEAD = 50
+const ROPE_SWING = 5
+
+// After the race: winner pulls the loser off the platform
+const END_ANIMATION_SECONDS = 3
+const END_SCREEN_DELAY_MS = 3500
+
+export class TugOfWarLevel extends Level {
+    constructor(game) {
+        super(game)
+        this.instructionsShown = false
+    }
+
+    async enter() {
+        const { camera } = this.game
+
+        setupTugScene()
+        setLookTarget(null, null)
+
+        // Fixed camera looking at both platforms
+        this.add(camera)
+        camera.position.set(0, 45, 70)
+        camera.lookAt(0, 42, 0)
+
+        this.tugScene = this.add(createTugOfWarScene())
+        this.rope = this.tugScene.userData.rope
+
+        const platformTop = this.tugScene.userData.platformHeight + 1
+        const playerY = platformTop + 2
+        this.opponentName = this.pickOpponentName()
+
+        this.left = this.add(createTugPlayer(LOCAL_COLOR, 'You', 'left'))
+        this.left.userData.baseY = playerY
+        this.left.position.set(-40, playerY, 0)
+
+        this.right = this.add(createTugPlayer(OPPONENT_COLOR, this.opponentName, 'right'))
+        this.right.userData.baseY = playerY
+        this.right.position.set(40, playerY, 0)
+
+        createProgressUI()
+        setPlayerNames('You', this.opponentName)
+
+        this.localProgress = 0
+        this.opponentProgress = new Map() // player id -> percentage
+        this.paragraph = null
+        this.endAnimation = null
+
+        // Subscribe before awaiting, so no server events are missed
+        this.listenToServer()
+
+        if (!this.instructionsShown) {
+            await createTugOfWarInstructions()
+            this.instructionsShown = true
+            if (!this.active) return
+        }
+
+        createTypingUI({
+            network: this.game.network,
+            onProgress: (percentage) => {
+                this.localProgress = percentage
+                this.refreshProgress()
+            }
+        })
+        this.setUpReadyButton()
+    }
+
+    pickOpponentName() {
+        const opponents = [...this.game.network.players.values()].filter(p => !p.eliminated)
+        if (opponents.length === 1) return opponents[0].name
+        if (opponents.length > 1) return `${opponents.length} opponents`
+        return 'Opponent'
+    }
+
+    // With several opponents, the bar and rope follow whoever is ahead
+    bestOpponentProgress() {
+        return Math.max(0, ...this.opponentProgress.values())
+    }
+
+    refreshProgress() {
+        updateProgressUI(this.localProgress, this.bestOpponentProgress())
+    }
+
+    setUpReadyButton() {
+        const { network } = this.game
+        const readyUI = createTugReadyUI()
+        let isReady = false
+
+        readyUI.readyButton.addEventListener('click', () => {
+            isReady = !isReady
+            if (isReady) {
+                network.sendTugReady()
+                readyUI.readyButton.textContent = 'NOT READY'
+                readyUI.readyButton.style.background = '#ff6b6b'
+            } else {
+                network.sendTugNotReady()
+                readyUI.readyButton.textContent = 'READY TO TYPE'
+                readyUI.readyButton.style.background = '#4ecdc4'
+            }
+        })
+    }
+
+    // ========== SERVER EVENTS ==========
+
+    listenToServer() {
+        const { network } = this.game
+
+        this.listen('tug-race-start', (data) => {
+            this.paragraph = tugOfWarParagraphs[data.paragraphIndex]
+            if (!this.paragraph) {
+                console.error('Paragraph not found at index:', data.paragraphIndex)
+            }
+        })
+
+        this.listen('tug-ready-update', (data) => {
+            const status = document.getElementById('tug-ready-status')
+            if (status) {
+                status.textContent = `${data.ready}/${data.total} players ready`
+            }
+        })
+
+        this.listen('tug-typing-start', () => {
+            removeTugReadyUI()
+            if (this.paragraph) {
+                this.later(() => startTyping(this.paragraph), 1000)
+            }
+        })
+
+        this.listen('race-progress', (data) => {
+            this.opponentProgress.set(data.playerId, data.percentage)
+            this.refreshProgress()
+        })
+
+        this.listen('tug-race-end', (data) => {
+            const isWinner = data.winner.playerId === network.playerId
+            this.endAnimation = { isWinner, elapsed: 0 }
+
+            this.later(() => {
+                const loser = { name: isWinner ? this.opponentName : 'You' }
+                createEndGameUI(isWinner, data.winner, loser, { eliminatedCount: data.eliminatedCount || 0 })
+                removeProgressUI()
+            }, END_SCREEN_DELAY_MS)
+        })
+
+        // Everyone else left: we win outright
+        this.listen('game-over', (data) => {
+            if (!data.winner || data.winner.id !== network.playerId) return
+            this.removeUI()
+            createEndGameUI(true, { name: 'You' }, null, { eliminatedCount: data.eliminatedCount || 0 })
+        })
+    }
+
+    // ========== EVERY FRAME ==========
+
+    update(deltaTime) {
+        if (!this.left) return
+
+        if (this.endAnimation) {
+            this.updateEndAnimation(deltaTime)
+            return
+        }
+
+        const lead = this.localProgress - this.bestOpponentProgress()
+        const pull = Math.max(-1, Math.min(1, lead / FULL_PULL_LEAD))
+
+        animateTugPlayer(this.left, deltaTime, pull)
+        animateTugPlayer(this.right, deltaTime, -pull)
+
+        if (this.rope) {
+            this.rope.position.x += (pull * ROPE_SWING - this.rope.position.x) * smoothing(0.1, deltaTime)
+        }
+    }
+
+    // The winner leans back and the loser is dragged to the middle and falls
+    updateEndAnimation(deltaTime) {
+        const anim = this.endAnimation
+        const { isWinner } = anim
+        const winner = isWinner ? this.left : this.right
+        const loser = isWinner ? this.right : this.left
+
+        anim.elapsed += deltaTime
+        const progress = Math.min(anim.elapsed / END_ANIMATION_SECONDS, 1)
+        const follow = smoothing(0.05, deltaTime)
+
+        loser.position.x += (0 - loser.position.x) * follow
+        loser.rotation.z = progress * (isWinner ? -1.5 : 1.5)
+        loser.position.y = Math.max(-20, loser.userData.baseY - progress * 63)
+
+        winner.rotation.z = (isWinner ? -0.5 : 0.5) * (1 + progress * 0.5)
+
+        if (this.rope) {
+            const ropeTarget = isWinner ? -10 : 10
+            this.rope.position.x += (ropeTarget - this.rope.position.x) * follow
+        }
+    }
+
+    removeUI() {
+        removeTugReadyUI()
+        removeProgressUI()
+        destroyTypingUI()
+    }
+
+    exit() {
+        this.removeUI()
+        this.left = null
+        this.right = null
+        super.exit()
+    }
+}
+
+// Turns a per-frame (60 FPS) easing factor into one that gives the same
+// motion at any frame rate
+function smoothing(factorAt60fps, deltaTime) {
+    return 1 - Math.pow(1 - factorAt60fps, deltaTime * 60)
+}

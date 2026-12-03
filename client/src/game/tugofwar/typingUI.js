@@ -13,12 +13,18 @@ let currentWordIndex = 0
 let completedWords = []
 let startTime = null
 let onCompleteCallback = null
+let onProgressCallback = null
 let typingActive = false
 let networkManager = null
 
-function createTypingUI(onComplete, netManager) {
+/**
+ * Builds the (hidden) typing panel.
+ * onProgress(percentage) is called after each correct word and at the end.
+ */
+function createTypingUI({ network, onProgress, onComplete }) {
     onCompleteCallback = onComplete
-    networkManager = netManager
+    onProgressCallback = onProgress
+    networkManager = network
     
     container = document.createElement('div')
     container.id = 'typing-ui'
@@ -156,9 +162,8 @@ function handleKeyDown(e) {
                 networkManager.sendTypingProgress(currentWordIndex, percentage, wpm)
             }
             
-            // Update local progress UI
-            if (window.updateTugProgress) {
-                window.updateTugProgress(percentage)
+            if (onProgressCallback) {
+                onProgressCallback(percentage)
             }
             
             if (currentWordIndex >= words.length) {
@@ -280,9 +285,8 @@ function completeTyping() {
         networkManager.sendTypingComplete(timeTaken, wpm)
     }
     
-    // Update local progress to 100%
-    if (window.updateTugProgress) {
-        window.updateTugProgress(100)
+    if (onProgressCallback) {
+        onProgressCallback(100)
     }
     
     if (onCompleteCallback) {
@@ -301,6 +305,8 @@ function destroyTypingUI() {
     if (container && container.parentNode) {
         container.parentNode.removeChild(container)
     }
+    container = null
+    typingActive = false
 }
 
 export { createTypingUI, startTyping, hideTypingUI, destroyTypingUI }

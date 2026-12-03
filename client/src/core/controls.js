@@ -10,20 +10,27 @@ const keys = {
     shift: false
 }
 
-// Euler is used for handling 3D rotations (yaw, pitch, roll)
-let euler = new THREE.Euler(0, 0, 0, 'YXZ')
+// What mouse look turns. Both null = mouse look off (e.g. Tug of War).
+let pitchObject = null // Controls up/down look (the camera)
+let yawObject = null   // Controls left/right look (the player)
 
-// We'll store references to the camera and player container
-let pitchObject = null // Controls up/down look
-let yawObject = null   // Controls left/right look
+// Points mouse look at a camera and the player it's attached to,
+// or turns it off with setLookTarget(null, null)
+function setLookTarget(camera, player) {
+    pitchObject = camera
+    yawObject = player
+    if (!camera && document.pointerLockElement) {
+        document.exitPointerLock()
+    }
+}
 
 // Enable pointer lock (so mouse stays captured in the game window)
 function setupPointerLock() {
     const canvas = document.getElementById('game')
     
-    // Clicking the canvas requests pointer lock (only in RLGL)
+    // Clicking the canvas captures the mouse, when mouse look is on
     canvas.addEventListener('click', () => {
-        if (window.currentLevel !== 'tug') {
+        if (pitchObject && yawObject) {
             canvas.requestPointerLock()
         }
     })
@@ -44,9 +51,6 @@ function setupPointerLock() {
 function onMouseMove(event) {
     if (!pitchObject || !yawObject) return
     
-    // Don't allow camera movement in Tug of War
-    if (window.currentLevel === 'tug') return
-    
     // Get movement deltas from mouse
     const movementX = event.movementX || 0
     const movementY = event.movementY || 0
@@ -60,14 +64,9 @@ function onMouseMove(event) {
     pitchObject.rotation.x = Math.max(-Math.PI/2, Math.min(Math.PI/2, pitchObject.rotation.x))
 }
 
-// Setup keyboard and mouse controls
-function setupControls(camera, player) {
-    // Setup pointer lock
+// Set up keyboard and mouse listeners. Call once at startup.
+function setupControls() {
     setupPointerLock()
-    
-    // Save references for mouse look
-    pitchObject = camera
-    yawObject = player
     
     // Key pressed
     window.addEventListener('keydown', (e) => {
@@ -154,4 +153,4 @@ function applyHeadBob(camera, isMoving, isRunning, deltaTime) {
 }
 
 // Export so other files can use these
-export { keys, setupControls, getMovementVector, applyHeadBob }
+export { keys, setupControls, setLookTarget, getMovementVector, applyHeadBob }
