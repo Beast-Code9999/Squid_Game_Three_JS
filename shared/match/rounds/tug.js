@@ -1,12 +1,13 @@
-// server/rounds/tug.js
+// shared/match/rounds/tug.js
 // Tug of War: a typing race. The first to type the paragraph wins the match
 // and pulls everyone else off the platform.
+import { setting } from '../settings.js'
 
 // Number of paragraphs in client/src/game/tugofwar/paragraphs.js
 const PARAGRAPH_COUNT = 10
 
 // Typing starts once everyone is ready, or after this long regardless
-const READY_TIMEOUT_MS = Number(process.env.TUG_READY_TIMEOUT_MS) || 30000
+const READY_TIMEOUT_MS = setting('TUG_READY_TIMEOUT_MS') || 30000
 // If nobody finishes in this long, whoever got furthest wins
 const RACE_TIMEOUT_MS = 240000
 // Time between the first finisher and the result, for the others to finish

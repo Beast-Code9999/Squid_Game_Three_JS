@@ -1,12 +1,13 @@
-// server/rounds/candy.js
+// shared/match/rounds/candy.js
 // Candy Carving: carve your shape out of the candy before time runs out.
 // Clients send their needle movements; the server replays them through the
 // shared rules to decide who finished and whose candy cracked.
-import { CANDY_RULES, CANDY_SHAPES, createCarving, addSample, carvedFraction } from '../../shared/candy.js'
+import { CANDY_RULES, CANDY_SHAPES, createCarving, addSample, carvedFraction } from '../../candy.js'
+import { setting } from '../settings.js'
 
 const RULES = {
     ...CANDY_RULES,
-    durationMs: Number(process.env.CANDY_DURATION_MS) || CANDY_RULES.durationMs
+    durationMs: setting('CANDY_DURATION_MS') || CANDY_RULES.durationMs
 }
 
 // Clients time their samples from when candy-start arrives, so they run

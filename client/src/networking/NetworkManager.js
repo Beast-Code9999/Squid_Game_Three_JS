@@ -1,6 +1,7 @@
 // client/src/networking/NetworkManager.js
 import { io } from 'socket.io-client'
 import { SOCKET_URL } from '../config/env.js'
+import { createLocalSocket } from '../solo/LocalServer.js'
 
 // Server events passed straight through to listeners, with the server's data
 const FORWARDED_EVENTS = [
@@ -47,6 +48,8 @@ const FORWARDED_EVENTS = [
  *
  * connect() opens the connection straight away (the free server can take a
  * while to wake up); join(name) enters a room once the player presses Play.
+ * startSolo(name, bots) instead plays offline against bots, through a local
+ * stand-in for the server.
  */
 class NetworkManager {
   constructor() {
@@ -60,6 +63,7 @@ class NetworkManager {
     this.playerName = null     // set by join()
     this.inMatch = false       // a match has started; rejoining can't resume it
     this.eliminated = false    // this player is out of the match
+    this.solo = false          // playing offline against bots
   }
 
   on(event, handler) {
@@ -78,7 +82,25 @@ class NetworkManager {
   }
 
   connect() {
-    this.socket = io(SOCKET_URL)
+    this.attach(io(SOCKET_URL))
+  }
+
+  /** Plays offline: drops the server connection and joins a match against bots */
+  startSolo(name, botCount) {
+    if (this.socket) {
+      this.socket.removeAllListeners()
+      this.socket.disconnect()
+    }
+    this.solo = true
+    this.attach(createLocalSocket({ botCount }))
+    this.connected = true
+    this.status = 'connected'
+    this.join(name)
+  }
+
+  // Wires up a Socket.IO socket, or the local stand-in for single player
+  attach(socket) {
+    this.socket = socket
 
     this.socket.on('connect', () => {
       this.connected = true

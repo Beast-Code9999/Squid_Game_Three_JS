@@ -1,13 +1,14 @@
-// server/rounds/marbles.js
+// shared/match/rounds/marbles.js
 // Marbles: players pair up and bet marbles on odd or even until one of each
 // pair runs out. Choices stay on the server until both are in.
-import { MARBLES_RULES, isValidHide, isValidGuess, resolveTurn, pairUp } from '../../shared/marbles.js'
-import { shuffle } from '../../shared/random.js'
+import { MARBLES_RULES, isValidHide, isValidGuess, resolveTurn, pairUp } from '../../marbles.js'
+import { shuffle } from '../../random.js'
+import { setting } from '../settings.js'
 
 const RULES = {
     ...MARBLES_RULES,
-    durationMs: Number(process.env.MARBLES_DURATION_MS) || MARBLES_RULES.durationMs,
-    turnMs: Number(process.env.MARBLES_TURN_MS) || MARBLES_RULES.turnMs
+    durationMs: setting('MARBLES_DURATION_MS') || MARBLES_RULES.durationMs,
+    turnMs: setting('MARBLES_TURN_MS') || MARBLES_RULES.turnMs
 }
 
 const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1))

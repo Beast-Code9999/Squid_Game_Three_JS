@@ -841,3 +841,25 @@ kbd {
     display: none;
   }
 }
+
+/* ========== Main menu: solo ========== */
+
+.menu-solo {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--surface-strong);
+}
+
+.menu-solo .field {
+  flex: 1;
+}
+
+select.field__input {
+  cursor: pointer;
+}
+
+select.field__input option {
+  background: var(--bg);
+}

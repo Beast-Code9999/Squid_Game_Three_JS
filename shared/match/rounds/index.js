@@ -1,4 +1,4 @@
-// server/rounds/index.js
+// shared/match/rounds/index.js
 // Every round the server can run, by the id used in shared/rounds.js
 import { rlglRound } from './rlgl.js'
 import { candyRound } from './candy.js'

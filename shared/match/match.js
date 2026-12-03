@@ -1,6 +1,9 @@
-// server/match.js
+// shared/match/match.js
 // Runs a match: the rounds in order, with eliminations carrying over, until
 // one player is left or the rounds run out.
+//
+// Runs on the server for online matches and in the browser for single
+// player; io only needs to.(target).emit() and .except(id).
 //
 // Each round lives in rounds/ and is an object with:
 //   setup(round, ctx)      when the round is announced (optional)
@@ -9,10 +12,11 @@
 //   events: { name(round, ctx, player, data) }   socket events it handles
 //   playerLeft(round, ctx, player)                (optional)
 // Rounds keep their own data in round.state and call ctx.finish() when done.
-import { ROUND_INTRO_MS } from '../shared/rounds.js'
+import { ROUND_INTRO_MS } from '../rounds.js'
 import { ROUND_HANDLERS } from './rounds/index.js'
+import { setting } from './settings.js'
 
-const INTRO_MS = Number(process.env.ROUND_INTRO_MS) || ROUND_INTRO_MS
+const INTRO_MS = setting('ROUND_INTRO_MS') || ROUND_INTRO_MS
 
 // Pause after a round, so players see how it ended before the next intro
 const ROUND_BREAK_MS = 2500

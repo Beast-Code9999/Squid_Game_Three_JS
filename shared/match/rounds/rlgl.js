@@ -1,13 +1,14 @@
-// server/rounds/rlgl.js
+// shared/match/rounds/rlgl.js
 // Red Light, Green Light: cross the field, freezing whenever the doll watches.
 // The server checks every move against the same timeline the clients use.
-import { RLGL_RULES, buildRLGLSchedule, getLightAt, randomSeed } from '../../shared/rlgl.js'
-import { FINISH_Z, FINISH_BUFFER, PLAYER_START_Z, PLAYER_MAX_SPEED } from '../../shared/config.js'
+import { RLGL_RULES, buildRLGLSchedule, getLightAt, randomSeed } from '../../rlgl.js'
+import { FINISH_Z, FINISH_BUFFER, PLAYER_START_Z, PLAYER_MAX_SPEED } from '../../config.js'
+import { setting } from '../settings.js'
 
 // The duration can be shortened with an env var for testing
 const RULES = {
     ...RLGL_RULES,
-    durationMs: Number(process.env.RLGL_DURATION_MS) || RLGL_RULES.durationMs
+    durationMs: setting('RLGL_DURATION_MS') || RLGL_RULES.durationMs
 }
 
 // Extra time before the server times players out itself, to allow for

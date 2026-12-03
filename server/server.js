@@ -5,7 +5,7 @@ import cors from 'cors'
 import { PLAYER_START_Z } from '../shared/config.js'
 import { cleanPlayerName } from '../shared/names.js'
 import { parseRoundOrder } from '../shared/rounds.js'
-import { ROUND_EVENTS, startMatch, dispatch, playerLeft, stopMatch } from './match.js'
+import { ROUND_EVENTS, startMatch, dispatch, playerLeft, stopMatch } from '../shared/match/match.js'
 
 const app = express()
 app.use(cors())

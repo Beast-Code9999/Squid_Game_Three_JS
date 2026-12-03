@@ -99,9 +99,13 @@ export class RLGLLevel extends Level {
         this.lobby = null
         this.lastLobbyUpdate = null
 
-        const { name } = await showMainMenu(network)
+        const { name, mode, bots } = await showMainMenu(network)
         if (!this.active) return
-        network.join(name)
+        if (mode === 'solo') {
+            network.startSolo(name, bots)
+        } else {
+            network.join(name)
+        }
 
         await createRLGLInstructions()
         if (!this.active) return

@@ -1,12 +1,13 @@
-// server/rounds/stones.js
+// shared/match/rounds/stones.js
 // Stepping Stones: cross the bridge one player at a time, guessing which
 // tile of each pair holds. Only the server knows the safe tiles.
-import { STONES_RULES, LEFT, RIGHT, rowCount, buildBridge } from '../../shared/stones.js'
-import { shuffle } from '../../shared/random.js'
+import { STONES_RULES, LEFT, RIGHT, rowCount, buildBridge } from '../../stones.js'
+import { shuffle } from '../../random.js'
+import { setting } from '../settings.js'
 
 const RULES = {
     ...STONES_RULES,
-    turnMs: Number(process.env.STONES_TURN_MS) || STONES_RULES.turnMs
+    turnMs: setting('STONES_TURN_MS') || STONES_RULES.turnMs
 }
 
 // Time for everyone left to walk across once the path is known

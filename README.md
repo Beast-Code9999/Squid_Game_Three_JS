@@ -5,6 +5,7 @@ A real-time 3D multiplayer browser game inspired by Netflix's Squid Game series.
 ## Features
 
 - **Real-time Multiplayer**: 2-20 players per room
+- **Single player**: play the same five rounds offline against 3-15 bots
 - **Five rounds per match**, played in order until one player is left. Eliminations carry over, and players who are out watch the rest.
   1. **Red Light Green Light**: Freeze when the doll turns around or get eliminated
   2. **Candy Carving**: Trace a shape on a candy disc without cracking it
@@ -85,6 +86,8 @@ Environment variables for the server, for local testing:
 | `RLGL_DURATION_MS`, `CANDY_DURATION_MS`, `MARBLES_DURATION_MS` | Shorter rounds |
 | `MARBLES_TURN_MS`, `STONES_TURN_MS`, `TUG_READY_TIMEOUT_MS` | Shorter turn and ready timers |
 
+For single player in the browser, the same settings can be set before the page loads with `window.process = { env: { ROUND_INTRO_MS: '3000' } }`.
+
 In development, `Shift+C`, `Shift+M`, `Shift+B` and `Shift+T` open the candy, marbles, bridge and tug levels without a match.
 
 ## How to Play
@@ -128,16 +131,18 @@ Squid_Game_Three_JS/
 │       ├── game/              # Game objects and Red Light Green Light state
 │       ├── ui/                # Overlays and menus
 │       ├── core/              # Scene, camera, renderer, controls, lighting
-│       └── networking/        # Socket.IO client
+│       ├── networking/        # Socket.IO client
+│       └── solo/              # Single player: local match and bots
 │
 ├── server/
-│   ├── server.js              # Socket.IO server: rooms and lobby
-│   ├── match.js               # Runs the rounds in order and ends the match
-│   └── rounds/                # One module per round
+│   └── server.js              # Socket.IO server: rooms and lobby
 │
 └── shared/                    # Rules and config used by both client and server
     ├── config.js              # Field layout, finish line, player speed
     ├── rounds.js              # Round order and names
+    ├── match/                 # Runs a match: on the server online, in the browser solo
+    │   ├── match.js           # The rounds in order, eliminations, the result
+    │   └── rounds/            # One module per round
     ├── rlgl.js                # Seeded red/green light timeline
     ├── candy.js               # Shapes and carving rules (replayed by the server)
     ├── marbles.js             # Betting rules and pairing
