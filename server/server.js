@@ -265,8 +265,10 @@ io.on('connection', (socket) => {
   socket.on('tug-ready', () => {
     if (!socket.roomId) return
 
+    // Accept ready-ups as soon as Tug of War is announced; the race itself
+    // is created a few seconds later and checks readiness then
     const room = rooms.get(socket.roomId)
-    if (!room || !room.tugOfWarRace) return
+    if (!room || !room.tugOfWarStarted || room.gameOver) return
 
     const player = room.players.get(socket.id)
     if (!player) return
@@ -279,7 +281,7 @@ io.on('connection', (socket) => {
     if (!socket.roomId) return
 
     const room = rooms.get(socket.roomId)
-    if (!room) return
+    if (!room || !room.tugOfWarStarted || room.gameOver) return
 
     const player = room.players.get(socket.id)
     if (!player) return
@@ -522,7 +524,7 @@ function checkRLGLCompletion(roomId) {
 
 function checkTugReady(roomId) {
   const room = rooms.get(roomId)
-  if (!room || !room.tugOfWarRace || room.gameOver) return
+  if (!room || !room.tugOfWarStarted || room.gameOver) return
 
   const race = room.tugOfWarRace
   const alive = getAlivePlayers(room)
@@ -534,6 +536,9 @@ function checkTugReady(roomId) {
     ready: ready.length,
     total: alive.length
   })
+
+  // The race (and its paragraph) may not exist yet; startTugOfWarRace checks again
+  if (!race) return
 
   if (!race.typingStarted && alive.length > 0 && ready.length >= alive.length) {
     race.typingStarted = true
@@ -566,10 +571,6 @@ function startTugOfWarRace(roomId) {
 
   console.log(`Starting Tug of War race in room ${roomId} with paragraph ${paragraphIndex}`)
 
-  room.players.forEach(player => {
-    player.tugReady = false
-  })
-
   room.tugOfWarRace = {
     active: true,
     startTime: Date.now(),
@@ -583,6 +584,9 @@ function startTugOfWarRace(roomId) {
     paragraphIndex: paragraphIndex,
     startTime: room.tugOfWarRace.startTime
   })
+
+  // Players may have readied up while the race was being set up
+  checkTugReady(roomId)
 }
 
 function endTugOfWarRace(roomId) {
