@@ -4,6 +4,7 @@ import { Server } from 'socket.io'
 import cors from 'cors'
 import { RLGL_RULES, buildRLGLSchedule, getLightAt, randomSeed } from '../shared/rlgl.js'
 import { FINISH_Z, FINISH_BUFFER, PLAYER_START_Z, PLAYER_MAX_SPEED } from '../shared/config.js'
+import { cleanPlayerName } from '../shared/names.js'
 
 const app = express()
 app.use(cors())
@@ -26,6 +27,7 @@ const PORT = process.env.PORT || 3000
 // Game state
 const rooms = new Map()
 const ROOM_SIZE = 20
+const MIN_PLAYERS = 2
 
 // Round rules come from /shared so the client and server always agree.
 // The duration can be shortened with an env var for testing.
@@ -58,6 +60,9 @@ io.on('connection', (socket) => {
   console.log('Player connected:', socket.id)
 
   socket.on('join-game', (data) => {
+    // One room per connection
+    if (socket.roomId) return
+
     let roomId = findAvailableRoom()
     if (!roomId) {
       roomId = createRoom()
@@ -67,7 +72,7 @@ io.on('connection', (socket) => {
     const room = rooms.get(roomId)
     room.players.set(socket.id, {
       id: socket.id,
-      name: data.name || `Player ${socket.id.slice(0, 4)}`,
+      name: cleanPlayerName(data && data.name) || `Player ${socket.id.slice(0, 4)}`,
       position: { x: 0, y: 0, z: PLAYER_START_Z },
       lastMoveTime: 0,
       watchAnchor: null,
@@ -92,6 +97,7 @@ io.on('connection', (socket) => {
       position: room.players.get(socket.id).position
     })
 
+    emitLobbyUpdate(roomId)
     console.log(`Player ${socket.id} joined room ${roomId}`)
   })
 
@@ -105,7 +111,7 @@ io.on('connection', (socket) => {
     if (!player) return
 
     player.ready = true
-    emitReadyUpdate(socket.roomId, socket.id, true)
+    emitLobbyUpdate(socket.roomId)
     checkReadyToStart(socket.roomId)
   })
 
@@ -119,7 +125,7 @@ io.on('connection', (socket) => {
     if (!player) return
 
     player.ready = false
-    emitReadyUpdate(socket.roomId, socket.id, false)
+    emitLobbyUpdate(socket.roomId)
   })
 
   socket.on('player-move', (data) => {
@@ -313,7 +319,7 @@ io.on('connection', (socket) => {
 
     // A player leaving can complete whichever step the room was waiting on
     if (!room.gameStarted) {
-      emitReadyUpdate(roomId, socket.id, false)
+      emitLobbyUpdate(roomId)
       checkReadyToStart(roomId)
     } else if (!room.tugOfWarStarted) {
       checkRLGLCompletion(roomId)
@@ -405,15 +411,14 @@ function getAlivePlayers(room) {
   return Array.from(room.players.values()).filter(p => !p.eliminated)
 }
 
-function emitReadyUpdate(roomId, playerId, ready) {
+// Who is in the lobby and who is ready
+function emitLobbyUpdate(roomId) {
   const room = rooms.get(roomId)
-  if (!room) return
+  if (!room || room.gameStarted) return
 
-  io.to(roomId).emit('player-ready-update', {
-    id: playerId,
-    ready,
-    totalReady: Array.from(room.players.values()).filter(p => p.ready).length,
-    totalPlayers: room.players.size
+  io.to(roomId).emit('lobby-update', {
+    players: Array.from(room.players.values()).map(p => ({ id: p.id, name: p.name, ready: p.ready })),
+    minPlayers: MIN_PLAYERS
   })
 }
 
@@ -422,7 +427,7 @@ function checkReadyToStart(roomId) {
   if (!room || room.gameStarted || room.gameStarting) return
 
   const allReady = Array.from(room.players.values()).every(p => p.ready)
-  if (allReady && room.players.size >= 2) {
+  if (allReady && room.players.size >= MIN_PLAYERS) {
     startCountdown(roomId)
   }
 }

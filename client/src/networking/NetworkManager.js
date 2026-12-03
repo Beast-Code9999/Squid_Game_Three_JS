@@ -5,7 +5,7 @@ import { SOCKET_URL } from '../config/env.js'
 // Server events passed straight through to listeners, with the server's data
 const FORWARDED_EVENTS = [
   // Lobby and Red Light Green Light
-  'player-ready-update',
+  'lobby-update',
   'countdown',
   'game-start',
   'wait-for-players',
@@ -25,8 +25,12 @@ const FORWARDED_EVENTS = [
  * Connection to the game server.
  *
  * Listen with on(event, handler), which returns a function that removes the
- * listener. Besides the server events above, it emits 'local-eliminated'
- * when the server eliminates this player.
+ * listener. Besides the server events above, it emits:
+ *   'local-eliminated'   the server eliminated this player
+ *   'connection-change'  { status: 'connecting' | 'connected' | 'disconnected' }
+ *
+ * connect() opens the connection straight away (the free server can take a
+ * while to wake up); join(name) enters a room once the player presses Play.
  */
 class NetworkManager {
   constructor() {
@@ -36,6 +40,9 @@ class NetworkManager {
     this.playerId = null
     this.players = new Map()   // other players, by id
     this.listeners = new Map() // event -> Set of handlers
+    this.status = 'connecting'
+    this.playerName = null     // set by join()
+    this.inMatch = false       // a match has started; rejoining can't resume it
   }
 
   on(event, handler) {
@@ -57,20 +64,32 @@ class NetworkManager {
     this.socket = io(SOCKET_URL)
 
     this.socket.on('connect', () => {
-      console.log('Connected to server')
       this.connected = true
-      this.socket.emit('join-game', { name: `Player${Math.floor(Math.random() * 1000)}` })
+      this.setStatus('connected')
+      // The server forgets us when the connection drops. In the lobby we can
+      // just join again; mid-match we can't, and the game says so instead.
+      if (this.playerName && !this.inMatch) {
+        this.socket.emit('join-game', { name: this.playerName })
+      }
     })
 
     this.socket.on('disconnect', () => {
-      console.log('Disconnected from server')
       this.connected = false
+      this.setStatus('disconnected')
+    })
+
+    this.socket.on('connect_error', () => {
+      if (this.status !== 'disconnected') this.setStatus('connecting')
+    })
+
+    this.socket.on('game-start', () => {
+      this.inMatch = true
     })
 
     this.socket.on('joined-room', (data) => {
       this.roomId = data.roomId
       this.playerId = data.playerId
-      console.log(`Joined room ${this.roomId}`)
+      this.players.clear()
 
       data.players.forEach(player => {
         if (player.id !== this.playerId) {
@@ -110,6 +129,18 @@ class NetworkManager {
     FORWARDED_EVENTS.forEach(event => {
       this.socket.on(event, data => this.emit(event, data))
     })
+  }
+
+  setStatus(status) {
+    this.status = status
+    this.emit('connection-change', { status })
+  }
+
+  join(name) {
+    this.playerName = name
+    if (this.connected) {
+      this.socket.emit('join-game', { name })
+    }
   }
 
   send(event, data) {

@@ -1,5 +1,6 @@
 // client/src/levels/RLGLLevel.js
-// Red Light Green Light, including the lobby (instructions, ready-up, countdown)
+// Red Light Green Light, including the way in: main menu, instructions,
+// lobby and countdown
 import * as THREE from 'three'
 import { Level } from './Level.js'
 import { setupRLGLScene } from '../core/scene.js'
@@ -24,7 +25,8 @@ import { DollModel } from '../game/DollModel.js'
 import { TimerDisplay, updateTimerDisplay } from '../game/timer.js'
 import { Bot, updateBot } from '../game/bot.js'
 import { MultiplayerPlayer } from '../game/MultiplayerPlayer.js'
-import { createReadyUI } from '../ui/ReadyUI.js'
+import { showMainMenu } from '../ui/MainMenu.js'
+import { createLobbyPanel } from '../ui/LobbyPanel.js'
 import { createRLGLInstructions } from '../ui/InstructionsUI.js'
 import { createRLGLDefeatedUI, createRLGLVictoryUI, removeRLGLEndGameUI } from '../ui/RLGLEndGameUI.js'
 import { showWaitingOverlay, updateWaitingOverlay, hideWaitingOverlay } from '../ui/WaitingOverlay.js'
@@ -86,69 +88,44 @@ export class RLGLLevel extends Level {
         this.listenToServer()
     }
 
-    // ========== LOBBY ==========
+    // ========== MENU AND LOBBY ==========
 
-    setUpLobby() {
+    async setUpLobby() {
         const { network } = this.game
+        this.lobby = null
+        this.lastLobbyUpdate = null
 
-        this.readyUI = createReadyUI()
-        this.isReady = false
-        this.instructionsRead = false
+        const { name } = await showMainMenu(network)
+        if (!this.active) return
+        network.join(name)
 
-        createRLGLInstructions().then(() => {
-            this.instructionsRead = true
+        await createRLGLInstructions()
+        if (!this.active) return
+
+        this.lobby = createLobbyPanel({
+            onReadyChange: (ready) => (ready ? network.sendReady() : network.sendNotReady())
         })
-
-        this.readyUI.readyButton.addEventListener('click', () => {
-            if (!this.instructionsRead) return
-
-            this.isReady = !this.isReady
-            if (this.isReady) {
-                network.sendReady()
-                this.readyUI.readyButton.textContent = 'NOT READY'
-                this.readyUI.readyButton.style.background = '#ff6b6b'
-            } else {
-                network.sendNotReady()
-                this.readyUI.readyButton.textContent = 'READY'
-                this.readyUI.readyButton.style.background = '#4ecdc4'
-            }
-        })
-    }
-
-    showCountdown(count) {
-        const display = this.readyUI.countdownDisplay
-        if (count > 0) {
-            display.style.display = 'block'
-            display.textContent = count
-            // Restart the pulse animation for each number
-            display.style.animation = 'none'
-            this.later(() => {
-                display.style.animation = 'pulse 1s ease-in-out'
-            }, 10)
-            this.readyUI.container.style.display = 'none'
-        } else {
-            display.textContent = 'GO!'
-            this.later(() => {
-                display.style.display = 'none'
-            }, 500)
+        // The lobby list may have arrived while the instructions were open
+        if (this.lastLobbyUpdate) {
+            this.lobby.update(this.lastLobbyUpdate, network.playerId)
         }
     }
 
     // ========== SERVER EVENTS ==========
 
     listenToServer() {
-        this.listen('player-ready-update', (data) => {
-            let status = `${data.totalReady}/${data.totalPlayers} players ready`
-            if (data.totalPlayers < 2) {
-                status += ' (Need at least 2 players)'
-            }
-            this.readyUI.readyStatus.textContent = status
+        this.listen('lobby-update', (data) => {
+            this.lastLobbyUpdate = data
+            if (this.lobby) this.lobby.update(data, this.game.network.playerId)
         })
 
-        this.listen('countdown', (data) => this.showCountdown(data.count))
+        this.listen('countdown', (data) => {
+            if (this.lobby) this.lobby.showCountdown(data.count)
+        })
 
         this.listen('game-start', (data) => {
-            this.readyUI.container.style.display = 'none'
+            // Leave the countdown's "GO!" on screen briefly
+            this.later(() => this.removeLobby(), 600)
             // The seed gives every player the same red/green light timeline
             startGame(data.seed)
         })
@@ -270,13 +247,19 @@ export class RLGLLevel extends Level {
         })
     }
 
+    removeLobby() {
+        if (this.lobby) {
+            this.lobby.remove()
+            this.lobby = null
+        }
+    }
+
     exit() {
         setLookTarget(null, null)
         this.cameraRig.remove(this.game.camera)
         resetGame()
 
-        this.readyUI.container.remove()
-        this.readyUI.countdownDisplay.remove()
+        this.removeLobby()
         hideWaitingOverlay()
         removeRLGLEndGameUI()
 

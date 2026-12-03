@@ -7,6 +7,7 @@ import { Camera } from './core/camera.js'
 import { addLights } from './core/lighting.js'
 import { setupControls } from './core/controls.js'
 import { NetworkManager } from './networking/NetworkManager.js'
+import { watchConnection } from './ui/ConnectionOverlay.js'
 import { LevelManager } from './levels/LevelManager.js'
 import { RLGLLevel } from './levels/RLGLLevel.js'
 import { TugOfWarLevel } from './levels/TugOfWarLevel.js'
@@ -21,8 +22,11 @@ const renderer = Renderer()
 addLights(scene)
 setupControls()
 
+// Connect straight away: the free server tier can take a while to wake up,
+// so this starts while the player is still on the main menu
 const network = new NetworkManager()
 network.connect()
+watchConnection(network)
 
 // Everything levels share
 const levels = new LevelManager()
