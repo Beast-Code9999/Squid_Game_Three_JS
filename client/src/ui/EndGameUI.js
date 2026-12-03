@@ -1,6 +1,6 @@
-// client/src/game/tugofwar/EndGameUI.js
+// client/src/ui/EndGameUI.js
 // Final result of the match
-import { el, cardOverlay, plural } from '../../ui/dom.js'
+import { el, cardOverlay, plural } from './dom.js'
 
 let current = null
 

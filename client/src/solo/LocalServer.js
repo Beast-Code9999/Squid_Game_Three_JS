@@ -3,7 +3,7 @@
 // bots in the other seats. It looks like a Socket.IO socket to the
 // NetworkManager (on / emit), so every level works the same as online.
 import { ROUND_ORDER } from '@shared/rounds.js'
-import { PLAYER_START_Z } from '@shared/config.js'
+import { PLAYER_START_Z, startX } from '@shared/config.js'
 import { shuffle } from '@shared/random.js'
 import { ROUND_EVENTS, startMatch, dispatch } from '@shared/match/match.js'
 import { createBot } from './bots.js'
@@ -52,10 +52,12 @@ export function createLocalSocket({ botCount }) {
     const io = { to: (target) => emitter(target, null) }
 
     function addPlayer(id, name, ready) {
+        const slot = room.players.size
         room.players.set(id, {
             id,
             name,
-            position: { x: 0, y: 0, z: PLAYER_START_Z },
+            slot,
+            position: { x: startX(slot), y: 0, z: PLAYER_START_Z },
             rotation: { x: 0, y: 0, z: 0 },
             lastMoveTime: 0,
             watchAnchor: null,
@@ -115,7 +117,11 @@ export function createLocalSocket({ botCount }) {
         shuffle(BOT_NAMES).slice(0, botCount).forEach((botName, i) => {
             const id = `bot-${i + 1}`
             addPlayer(id, botName, true)
-            bots.set(id, createBot({ id, send: (event, data) => receive(id, event, data) }))
+            bots.set(id, createBot({
+                id,
+                startX: room.players.get(id).position.x,
+                send: (event, data) => receive(id, event, data)
+            }))
         })
 
         deliver(LOCAL_ID, 'joined-room', {

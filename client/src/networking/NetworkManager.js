@@ -64,6 +64,7 @@ class NetworkManager {
     this.inMatch = false       // a match has started; rejoining can't resume it
     this.eliminated = false    // this player is out of the match
     this.solo = false          // playing offline against bots
+    this.startPosition = null  // where this player stands on the start line
   }
 
   on(event, handler) {
@@ -141,7 +142,9 @@ class NetworkManager {
       this.players.clear()
 
       data.players.forEach(player => {
-        if (player.id !== this.playerId) {
+        if (player.id === this.playerId) {
+          this.startPosition = player.position
+        } else {
           this.players.set(player.id, player)
         }
       })

@@ -142,3 +142,14 @@ test('the bridge always leaves at least one player standing', () => {
     assert.equal(bridge.length, 6)
     assert.ok(bridge.every(side => side === 0 || side === 1))
 })
+
+// ---------- Start line ----------
+
+test('players get their own spot on the start line', async () => {
+    const { startX, freeSlot } = await import('./config.js')
+    const xs = Array.from({ length: 20 }, (_, slot) => startX(slot))
+    assert.equal(new Set(xs).size, 20)
+    assert.ok(xs.every(x => Math.abs(x) < 45), 'everyone fits between the walls')
+    assert.equal(freeSlot([{ slot: 0 }, { slot: 2 }]), 1)
+    assert.equal(freeSlot([]), 0)
+})

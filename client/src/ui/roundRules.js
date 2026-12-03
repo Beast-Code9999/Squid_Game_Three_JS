@@ -8,6 +8,7 @@ export const ROUND_RULES = {
     rlgl: [
         ['Objective', 'Reach the finish line before time runs out.'],
         ['🟢 Green light', ['Move: ', key('W'), ' ', key('A'), ' ', key('S'), ' ', key('D'), ' · Sprint: ', key('Shift'), ' · Look: mouse (click to capture)']],
+        ['📱 On a phone', 'Hold the Run button to move and drag the screen to look around.'],
         ['🔴 Red light', 'Freeze! Once the doll has turned round, any movement eliminates you.'],
         ['Tip', 'You are safe while the doll is still turning, so stop as soon as the song ends.']
     ],

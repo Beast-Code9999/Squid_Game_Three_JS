@@ -49,17 +49,17 @@ function setupPointerLock() {
 
 // Handle mouse movement to rotate the camera/player
 function onMouseMove(event) {
+    lookBy(event.movementX || 0, event.movementY || 0)
+}
+
+// Turns the view by a mouse or finger movement, in pixels
+function lookBy(dx, dy, sensitivity = 0.002) {
     if (!pitchObject || !yawObject) return
-    
-    // Get movement deltas from mouse
-    const movementX = event.movementX || 0
-    const movementY = event.movementY || 0
-    
-    // Rotate player left/right (yaw)
-    yawObject.rotation.y -= movementX * 0.002
-    // Rotate camera up/down (pitch)
-    pitchObject.rotation.x -= movementY * 0.002
-    
+
+    // Rotate player left/right (yaw) and camera up/down (pitch)
+    yawObject.rotation.y -= dx * sensitivity
+    pitchObject.rotation.x -= dy * sensitivity
+
     // Clamp pitch so the player can't flip upside down
     pitchObject.rotation.x = Math.max(-Math.PI/2, Math.min(Math.PI/2, pitchObject.rotation.x))
 }
@@ -153,4 +153,4 @@ function applyHeadBob(camera, isMoving, isRunning, deltaTime) {
 }
 
 // Export so other files can use these
-export { keys, setupControls, setLookTarget, getMovementVector, applyHeadBob }
+export { keys, setupControls, setLookTarget, lookBy, getMovementVector, applyHeadBob }

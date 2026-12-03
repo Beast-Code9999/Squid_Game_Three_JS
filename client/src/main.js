@@ -15,7 +15,8 @@ import { CandyLevel } from './levels/CandyLevel.js'
 import { MarblesLevel } from './levels/MarblesLevel.js'
 import { StonesLevel } from './levels/StonesLevel.js'
 import { showRoundIntro } from './ui/RoundIntro.js'
-import { showMatchResult } from './game/tugofwar/EndGameUI.js'
+import { showMatchResult } from './ui/EndGameUI.js'
+import { playSound } from './core/sfx.js'
 
 // Longest frame step we simulate. Big enough that slow machines (down to
 // 10 FPS) still move at full speed; small enough that coming back to a
@@ -53,10 +54,14 @@ network.on('round-intro', (data) => {
     levels.switchTo(data.round, data)
     intro?.remove()
     intro = showRoundIntro(data, { spectating: network.eliminated })
+    playSound('round')
 })
+
+network.on('local-eliminated', () => playSound('eliminated'))
 
 network.on('game-over', (data) => {
     intro?.remove()
+    if (data.winners?.some(w => w.id === network.playerId)) playSound('win')
     if (levels.current?.handleGameOver(data)) return
     showMatchResult(data, network.playerId)
 })

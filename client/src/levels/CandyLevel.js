@@ -11,6 +11,7 @@ import { createRoundHud } from '../ui/RoundHud.js'
 import { el } from '../ui/dom.js'
 import { CANDY_RULES, CANDY_SHAPES, createCarving, addSample, carvedFraction } from '@shared/candy.js'
 import { createRng } from '@shared/random.js'
+import { playSound } from '../core/sfx.js'
 
 const DISC_RADIUS = 3
 const DISC_TOP = 0.2
@@ -83,7 +84,7 @@ export class CandyLevel extends Level {
 
     buildTable() {
         const table = this.add(new THREE.Mesh(
-            new THREE.BoxGeometry(24, 1, 16),
+            new THREE.BoxGeometry(80, 1, 80),
             new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.8 })
         ))
         table.position.y = -0.5
@@ -317,7 +318,14 @@ export class CandyLevel extends Level {
             this.dirty = true
             this.refreshMeters()
         }
-        if (this.carving.crack > beforeCrack) this.shake = 0.15
+        if (this.carving.crack > beforeCrack) {
+            this.shake = 0.15
+            // At most a few crack sounds a second while pressing too hard
+            if (performance.now() - (this.lastCrackSound || 0) > 180) {
+                this.lastCrackSound = performance.now()
+                playSound('crack')
+            }
+        }
         if (this.carving.status !== before) this.finishCarving()
     }
 
@@ -341,9 +349,11 @@ export class CandyLevel extends Level {
         if (this.carving.status === 'done') {
             this.hud.setStatus('You carved it out! Waiting for the others…', 'good')
             this.popShape()
+            playSound('pop')
         } else {
             this.hud.setStatus('Your candy cracked!', 'bad')
             this.shake = 0.6
+            playSound('snap')
         }
     }
 

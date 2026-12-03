@@ -35,3 +35,21 @@ export const PLAYER_START_Z =
 
 export const PLAYER_MAX_SPEED =
     GameConfig.player.speed * GameConfig.player.sprintMultiplier
+
+// Players line up side by side on the start line, from the middle outwards,
+// so nobody starts inside anyone else
+const START_SPACING = 2.5
+
+/** x on the start line for a player's slot (0, 1, 2, ...) */
+export function startX(slot) {
+    const side = slot % 2 === 0 ? 1 : -1
+    return side * Math.ceil(slot / 2) * START_SPACING
+}
+
+/** The lowest slot not taken by any of these players */
+export function freeSlot(players) {
+    const taken = new Set([...players].map(p => p.slot))
+    let slot = 0
+    while (taken.has(slot)) slot++
+    return slot
+}

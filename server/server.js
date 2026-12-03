@@ -2,7 +2,7 @@ import express from 'express'
 import http from 'node:http'
 import { Server } from 'socket.io'
 import cors from 'cors'
-import { PLAYER_START_Z } from '../shared/config.js'
+import { PLAYER_START_Z, startX, freeSlot } from '../shared/config.js'
 import { cleanPlayerName } from '../shared/names.js'
 import { parseRoundOrder } from '../shared/rounds.js'
 import { ROUND_EVENTS, startMatch, dispatch, playerLeft, stopMatch } from '../shared/match/match.js'
@@ -44,10 +44,12 @@ io.on('connection', (socket) => {
     const room = rooms.get(roomId)
 
     socket.join(roomId)
+    const slot = freeSlot(room.players.values())
     const player = {
       id: socket.id,
       name: cleanPlayerName(data && data.name) || `Player ${socket.id.slice(0, 4)}`,
-      position: { x: 0, y: 0, z: PLAYER_START_Z },
+      slot,
+      position: { x: startX(slot), y: 0, z: PLAYER_START_Z },
       rotation: { x: 0, y: 0, z: 0 },
       lastMoveTime: 0,
       watchAnchor: null,

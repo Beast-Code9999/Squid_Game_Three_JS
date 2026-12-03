@@ -10,6 +10,7 @@ import { queueMove, clearMoves, updateMoves } from '../game/tween.js'
 import { createRoundHud } from '../ui/RoundHud.js'
 import { el, plural } from '../ui/dom.js'
 import { MARBLES_RULES } from '@shared/marbles.js'
+import { playSound } from '../core/sfx.js'
 
 const MARBLE_RADIUS = 0.09
 const PILE_Z = 1.1
@@ -241,6 +242,7 @@ export class MarblesLevel extends Level {
         if (!this.turn || this.turn.chosen) return
         this.turn.chosen = true
         send()
+        playSound('click')
         this.renderCard()
     }
 
@@ -285,6 +287,7 @@ export class MarblesLevel extends Level {
             this.hud.setTimer(data.turnMs)
             if (pair === this.myPair) {
                 this.hud.setStatus(data.hiderId === me ? 'Your turn to hide.' : 'Your turn to guess.')
+                playSound('turn')
             }
             this.renderCard()
         })
@@ -306,6 +309,7 @@ export class MarblesLevel extends Level {
             this.hud.setTimer(null)
             this.moveMarbles(pair)
             this.renderCard()
+            playSound('marbles', data.transfer)
 
             const parity = data.hidden % 2 === 1 ? 'odd' : 'even'
             const hider = network.nameOf(data.hiderId)

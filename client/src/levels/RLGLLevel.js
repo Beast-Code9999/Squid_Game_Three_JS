@@ -23,11 +23,12 @@ import { Walls } from '../game/walls.js'
 import { checkBoundaries } from '../game/boundaries.js'
 import { DollModel } from '../game/DollModel.js'
 import { TimerDisplay, updateTimerDisplay } from '../game/timer.js'
-import { Bot, updateBot, fadeOut } from '../game/bot.js'
+import { Bot, updateBot, seedBots, fadeOut } from '../game/bot.js'
 import { MultiplayerPlayer, animateMultiplayerPlayer } from '../game/MultiplayerPlayer.js'
 import { showMainMenu } from '../ui/MainMenu.js'
 import { createLobbyPanel } from '../ui/LobbyPanel.js'
 import { createRLGLHud } from '../ui/RLGLHud.js'
+import { createTouchControls, isTouchScreen } from '../ui/TouchControls.js'
 import { createRLGLInstructions } from '../ui/InstructionsUI.js'
 import { createRLGLDefeatedUI, createRLGLVictoryUI, removeRLGLEndGameUI } from '../ui/RLGLEndGameUI.js'
 import { showWaitingOverlay, updateWaitingOverlay, hideWaitingOverlay } from '../ui/WaitingOverlay.js'
@@ -86,6 +87,7 @@ export class RLGLLevel extends Level {
 
         this.remotePlayers = new Map() // player id -> mesh
         this.hud = null
+        this.touch = null
         this.lastSentPosition = { x: Infinity, y: Infinity, z: Infinity }
 
         this.setUpLobby()
@@ -119,11 +121,20 @@ export class RLGLLevel extends Level {
         }
     }
 
+    // Our own place on the start line, given by the server when we join
+    moveToStart() {
+        const start = this.game.network.startPosition
+        if (start && gameState.status === 'waiting') {
+            this.player.position.set(start.x, 0, PLAYER_START_Z)
+        }
+    }
+
     // ========== SERVER EVENTS ==========
 
     listenToServer() {
         this.listen('lobby-update', (data) => {
             this.lastLobbyUpdate = data
+            this.moveToStart()
             if (this.lobby) this.lobby.update(data, this.game.network.playerId)
         })
 
@@ -135,7 +146,11 @@ export class RLGLLevel extends Level {
             // Leave the countdown's "GO!" on screen briefly
             this.later(() => this.removeLobby(), 600)
             this.hud = createRLGLHud()
+            if (isTouchScreen()) this.touch = createTouchControls(this.game.renderer.domElement)
             // The seed gives every player the same red/green light timeline
+            // and the same crowd of bots
+            seedBots(this.bots, data.seed)
+            this.moveToStart()
             startGame(data.seed)
         })
 
@@ -170,6 +185,7 @@ export class RLGLLevel extends Level {
         if (this.hud) {
             this.updateHud()
         }
+        this.touch?.setEnabled(gameState.status === 'playing')
 
         if (gameState.status === 'playing') {
             this.moveLocalPlayer(deltaTime)
@@ -295,6 +311,8 @@ export class RLGLLevel extends Level {
             this.hud.remove()
             this.hud = null
         }
+        this.touch?.remove()
+        this.touch = null
         hideWaitingOverlay()
         removeRLGLEndGameUI()
 

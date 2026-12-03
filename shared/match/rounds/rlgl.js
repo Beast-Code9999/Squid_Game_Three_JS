@@ -2,7 +2,7 @@
 // Red Light, Green Light: cross the field, freezing whenever the doll watches.
 // The server checks every move against the same timeline the clients use.
 import { RLGL_RULES, buildRLGLSchedule, getLightAt, randomSeed } from '../../rlgl.js'
-import { FINISH_Z, FINISH_BUFFER, PLAYER_START_Z, PLAYER_MAX_SPEED } from '../../config.js'
+import { FINISH_Z, FINISH_BUFFER, PLAYER_START_Z, PLAYER_MAX_SPEED, startX } from '../../config.js'
 import { setting } from '../settings.js'
 
 // The duration can be shortened with an env var for testing
@@ -42,7 +42,7 @@ export const rlglRound = {
         }
 
         ctx.room.players.forEach(player => {
-            player.position = { x: 0, y: 0, z: PLAYER_START_Z }
+            player.position = { x: startX(player.slot || 0), y: 0, z: PLAYER_START_Z }
             player.lastMoveTime = startTime
             player.watchAnchor = null
         })

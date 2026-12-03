@@ -15,7 +15,7 @@ const TICK_MS = 100
 const between = (min, max) => min + Math.random() * (max - min)
 const randomInt = (min, max) => Math.floor(between(min, max + 1))
 
-export function createBot({ id, send }) {
+export function createBot({ id, send, startX = 0 }) {
     const skill = Math.random()
     const timers = new Set()
     let out = false
@@ -85,7 +85,7 @@ export function createBot({ id, send }) {
         const speed = between(14, 18) + skill * 14              // units per second
         const reactionMs = between(150, 400) + (1 - skill) * 600  // to stop when the song ends
         const blunderChance = 0.03 + (1 - skill) * 0.12          // per red light, to keep moving
-        const position = { x: between(-35, 35), y: 0, z: PLAYER_START_Z }
+        const position = { x: startX, y: 0, z: PLAYER_START_Z }
         const drift = between(-0.15, 0.15)
         let blunderSegment = -1
         let decided = -1

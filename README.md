@@ -12,7 +12,9 @@ A real-time 3D multiplayer browser game inspired by Netflix's Squid Game series.
   3. **Marbles**: Pair up and bet marbles on odd or even
   4. **Stepping Stones**: Cross a bridge where one tile of each pair breaks
   5. **Tug of War**: Type as fast as you can; the first to finish wins the match
+- **Phones and tablets**: touch controls (hold to run, drag to look); every round works by touch
 - **3D Graphics**: Smooth 3D rendering using Three.js
+- **Sound**: the doll's song plus sound effects made in the browser (no audio files)
 - **AI Bots**: 15 AI opponents with realistic behavior
 - **Cross-Browser**: Works on Chrome, Firefox, Edge, and Opera
 
@@ -93,6 +95,8 @@ In development, `Shift+C`, `Shift+M`, `Shift+B` and `Shift+T` open the candy, ma
 ## How to Play
 
 ### Red Light Green Light
+On a phone, hold the **Run** button to move and drag the screen to look around.
+
 1. Move forward when you hear "Green Light"
 2. **STOP** completely when you hear "Red Light"
 3. Any movement during red light = elimination

@@ -10,6 +10,7 @@ import { queueMove, clearMoves, isMoving, updateMoves } from '../game/tween.js'
 import { createRoundHud } from '../ui/RoundHud.js'
 import { el } from '../ui/dom.js'
 import { LEFT, RIGHT } from '@shared/stones.js'
+import { playSound } from '../core/sfx.js'
 
 const ROW_GAP = 4.5
 const TILE_X = 2.2
@@ -204,6 +205,7 @@ export class StonesLevel extends Level {
         this.turn.jumped = true
         this.controls.hidden = true
         this.hud.setStatus('Jumping…')
+        playSound('click')
         this.game.network.sendStonesJump(side)
     }
 
@@ -241,6 +243,7 @@ export class StonesLevel extends Level {
             if (playerId === network.playerId) {
                 this.controls.hidden = false
                 this.hud.setStatus(`Your turn! Row ${row + 1} of ${this.rows}: left or right?`, 'good')
+                playSound('turn')
                 this.leftButton.focus()
             } else {
                 this.controls.hidden = true
@@ -265,9 +268,11 @@ export class StonesLevel extends Level {
                 onDone: () => {
                     if (safe) {
                         this.revealSafe(row, safeSide)
+                        playSound('land')
                         return
                     }
                     this.shatter(row, side)
+                    playSound('glass')
                     this.revealSafe(row, safeSide)
                     player.mesh.userData.falling = true
                     queueMove(player.mesh, tileSpot(row, side).add(new THREE.Vector3(0, FALL_DEPTH, 0)), {

@@ -2,6 +2,10 @@
 import * as THREE from 'three'
 import { BotModel } from './botModel.js'
 import { GameConfig } from '../config/gameConfig.js'
+import { createRng } from '@shared/random.js'
+
+// Chance that a bot still moving when the doll starts watching is caught
+const CATCH_CHANCE = 0.03
 
 function Bot(name, speedMultiplier = 1) {
     // Random vibrant colors for variety
@@ -193,8 +197,8 @@ function updateBot(bot, deltaTime, finishZ, gameState) {
         
     } else if (gameState.light === 'redLight' && !gameState.dollTurning) {
         if (bot.userData.isMoving) {
-            const catchChance = 0.3 + (0.4 * bot.userData.speedMultiplier)
-            if (Math.random() < catchChance * deltaTime) {
+            // Rolled from the match seed, so every player sees the same bots caught
+            if (seededRoll(bot, gameState.round) < CATCH_CHANCE * bot.userData.speedMultiplier) {
                 bot.userData.eliminated = true
                 // Fall over
                 bot.rotation.x = Math.PI / 2
@@ -223,6 +227,30 @@ function updateBot(bot, deltaTime, finishZ, gameState) {
     
 }
 
+/**
+ * Places the bots and sets their speeds from the match seed, so the crowd
+ * looks the same to every player in the match.
+ */
+function seedBots(bots, seed) {
+    const random = createRng(seed)
+    bots.forEach((bot, index) => {
+        bot.userData.seed = seed
+        bot.userData.index = index
+        bot.userData.speedMultiplier = 1 + random() * 0.5
+        bot.position.set(
+            (random() - 0.5) * (GameConfig.field.width - 20),
+            0,
+            GameConfig.field.depth * GameConfig.player.startZRatio + (random() - 0.5) * 20
+        )
+    })
+}
+
+// A number in [0, 1) that is the same on every client for this bot and red light
+function seededRoll(bot, round) {
+    const { seed = 0, index = 0 } = bot.userData
+    return createRng((seed ^ Math.imul(index + 1, 2654435761) ^ Math.imul(round + 1, 40503)) >>> 0)()
+}
+
 // Fade out an eliminated (or finished) bot, then hide it
 function fadeOut(bot, deltaTime) {
     if (!bot.visible) return
@@ -240,4 +268,4 @@ function fadeOut(bot, deltaTime) {
     if (opacity === 0) bot.visible = false
 }
 
-export { Bot, updateBot, fadeOut }
+export { Bot, updateBot, seedBots, fadeOut }

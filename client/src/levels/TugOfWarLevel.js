@@ -8,7 +8,7 @@ import { createTugPlayer, animateTugPlayer } from '../game/tugofwar/TugPlayer.js
 import { createProgressUI, updateProgressUI, setPlayerNames, removeProgressUI } from '../game/tugofwar/ProgressUI.js'
 import { createTypingUI, startTyping, destroyTypingUI } from '../game/tugofwar/typingUI.js'
 import { tugOfWarParagraphs } from '../game/tugofwar/paragraphs.js'
-import { createEndGameUI } from '../game/tugofwar/EndGameUI.js'
+import { createEndGameUI } from '../ui/EndGameUI.js'
 import { createTugReadyUI, removeTugReadyUI } from '../ui/TugReadyUI.js'
 
 const LOCAL_COLOR = 0x4ecdc4
